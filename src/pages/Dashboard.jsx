@@ -71,7 +71,9 @@ export default function Dashboard() {
                     await fetchUserData(user.uid);
                 }
             } catch (error) {
-                console.error("Data Fetch Error:", error);
+                if (import.meta.env.DEV) {
+                    console.error("Data Fetch Error:", error);
+                }
                 toast.error("Failed to load dashboard data.");
             } finally {
                 setDataLoading(false);
@@ -173,7 +175,9 @@ export default function Dashboard() {
             }
 
         } catch (error) {
-            console.error("Admin Fetch Error:", error);
+            if (import.meta.env.DEV) {
+                console.error("Admin Fetch Error:", error);
+            }
             throw error;
         } finally {
             if (isLoadMore) setIsMoreLoading(false);
@@ -228,7 +232,9 @@ export default function Dashboard() {
 
         } catch (error) {
             if (error.code !== 'permission-denied') {
-                console.error("User Fetch Error:", error);
+                if (import.meta.env.DEV) {
+                    console.error("User Fetch Error:", error);
+                }
                 throw error;
             } else {
 
@@ -316,7 +322,9 @@ export default function Dashboard() {
                         const url = await getDownloadURL(snapshot.ref);
                         return { url, path: snapshot.ref.fullPath };
                     } catch (err) {
-                        console.error("Compression/Upload Error:", err);
+                        if (import.meta.env.DEV) {
+                            console.error("Compression/Upload Error:", err);
+                        }
                         return null;
                     }
                 }));
@@ -363,7 +371,9 @@ export default function Dashboard() {
             fetchAdminData(); // Refresh list
 
         } catch (error) {
-            console.error("Submit Error:", error);
+            if (import.meta.env.DEV) {
+                console.error("Submit Error:", error);
+            }
             toast.error(`Error: ${error.message}`, { id: toastId });
         } finally {
             setUploading(false);
@@ -381,7 +391,9 @@ export default function Dashboard() {
             setAdminProjects(prev => prev.filter(p => p.id !== project.id));
             toast.success("Project deleted.", { id: toastId });
         } catch (error) {
-            console.error("Delete Error:", error);
+            if (import.meta.env.DEV) {
+                console.error("Delete Error:", error);
+            }
             toast.error("Error deleting project.", { id: toastId });
         }
     };
@@ -396,7 +408,9 @@ export default function Dashboard() {
             }));
             toast.success("Removed from history");
         } catch (error) {
-            console.error("Error deleting download history item:", error);
+            if (import.meta.env.DEV) {
+                console.error("Error deleting download history item:", error);
+            }
             toast.error("Failed to remove item");
         }
     };
@@ -407,7 +421,9 @@ export default function Dashboard() {
             navigate("/");
             toast.success("Logged out successfully");
         } catch (e) {
-            console.error(e);
+            if (import.meta.env.DEV) {
+                console.error(e);
+            }
         }
     };
 

@@ -60,7 +60,9 @@ export default function Login() {
         navigate("/");
       }
     } catch (error) {
-      console.error("Login Error:", error.code);
+      if (import.meta.env.DEV) {
+        console.error("Login Error:", error.code);
+      }
       switch (error.code) {
         case 'auth/invalid-credential':
         case 'auth/user-not-found':
@@ -130,6 +132,14 @@ export default function Login() {
               >
                 {showPassword ? <EyeIcon /> : <EyeSlashIcon />}
               </button>
+            </div>
+            <div className="flex justify-end mt-2">
+              <Link
+                to="/forgot-password"
+                className="text-xs text-purple-400 hover:text-purple-300 transition-colors"
+              >
+                Forgot Password?
+              </Link>
             </div>
           </div>
 

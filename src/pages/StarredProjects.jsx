@@ -31,7 +31,9 @@ export default function StarredProjects() {
                 }
                 setProjects(fetchedProjects);
             } catch (error) {
-                console.error("Error fetching starred projects:", error);
+                if (import.meta.env.DEV) {
+                    console.error("Error fetching starred projects:", error);
+                }
             } finally {
                 setLoading(false);
             }

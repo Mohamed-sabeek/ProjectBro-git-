@@ -61,7 +61,9 @@ export default function Home() {
         setStats({ projects: 0, downloads: 0, users: 0 });
       }
     } catch (error) {
-      console.error("Error fetching global stats:", error);
+      if (import.meta.env.DEV) {
+        console.error("Error fetching global stats:", error);
+      }
     }
   };
 
@@ -100,7 +102,9 @@ export default function Home() {
       }
 
     } catch (error) {
-      console.error("Error fetching projects:", error);
+      if (import.meta.env.DEV) {
+        console.error("Error fetching projects:", error);
+      }
       toast.error("Failed to load projects.");
     } finally {
       setLoading(false);
@@ -114,7 +118,9 @@ export default function Home() {
       const starredIds = new Set(snapshot.docs.map(doc => doc.id));
       setStarredProjects(starredIds);
     } catch (error) {
-      console.error("Error fetching starred projects:", error);
+      if (import.meta.env.DEV) {
+        console.error("Error fetching starred projects:", error);
+      }
     }
   };
 
@@ -146,7 +152,9 @@ export default function Home() {
         toast.success("Added to favorites ⭐");
       }
     } catch (error) {
-      console.error("Star Error:", error);
+      if (import.meta.env.DEV) {
+        console.error("Star Error:", error);
+      }
       toast.error("Failed to update favorite.");
     }
   };

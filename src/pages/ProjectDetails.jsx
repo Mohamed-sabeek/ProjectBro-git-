@@ -60,7 +60,9 @@ export default function ProjectDetails() {
                   .then((result) => {
                   })
                   .catch((err) => {
-                    console.error("Error incrementing view:", err);
+                    if (import.meta.env.DEV) {
+                      console.error("Error incrementing view:", err);
+                    }
                   });
 
                 setProject(prev => ({
@@ -76,7 +78,9 @@ export default function ProjectDetails() {
           setProject(null);
         }
       } catch (error) {
-        console.error("Critical error fetching project:", error);
+        if (import.meta.env.DEV) {
+          console.error("Critical error fetching project:", error);
+        }
         toast.error("Failed to load project details.");
       } finally {
         setLoading(false);
@@ -103,7 +107,9 @@ export default function ProjectDetails() {
           const starSnap = await getDoc(starRef);
           if (starSnap.exists()) setIsStarred(true);
         } catch (err) {
-          console.error("Error updating user stats (non-fatal):", err);
+          if (import.meta.env.DEV) {
+            console.error("Error updating user stats (non-fatal):", err);
+          }
         }
       }
     };
@@ -177,7 +183,9 @@ export default function ProjectDetails() {
       }
 
     } catch (error) {
-      console.error("Secure Download Failed:", error);
+      if (import.meta.env.DEV) {
+        console.error("Secure Download Failed:", error);
+      }
       if (error.code === "functions/resource-exhausted") {
         toast.error("Rate Limit Exceeded. Please wait a minute.", { id: toastId });
       } else {
@@ -209,7 +217,9 @@ export default function ProjectDetails() {
         toast.success("Added to Favorites ⭐");
       }
     } catch (error) {
-      console.error("Star Error:", error);
+      if (import.meta.env.DEV) {
+        console.error("Star Error:", error);
+      }
       toast.error("Failed to update favorite.");
     }
   };

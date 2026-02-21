@@ -22,7 +22,9 @@ export default function useUserRole() {
                         setRole("user"); // Default to user if no document
                     }
                 } catch (error) {
-                    console.error("Error fetching user role:", error);
+                    if (import.meta.env.DEV) {
+                        console.error("Error fetching user role:", error);
+                    }
                     setRole("user");
                 }
             } else {

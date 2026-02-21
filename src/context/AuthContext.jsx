@@ -31,7 +31,9 @@ export function AuthProvider({ children }) {
                             sessionStorage.setItem(`role_${firebaseUser.uid}`, userRole);
                         }
                     } catch (error) {
-                        console.error("Error fetching user profile:", error);
+                        if (import.meta.env.DEV) {
+                            console.error("Error fetching user profile:", error);
+                        }
                     }
                 }
             } else {

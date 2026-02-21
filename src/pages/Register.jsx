@@ -135,7 +135,9 @@ export default function Register() {
 
       navigate("/");
     } catch (error) {
-      console.error("Registration Error:", error.code);
+      if (import.meta.env.DEV) {
+        console.error("Registration Error:", error.code);
+      }
       switch (error.code) {
         case 'auth/email-already-in-use':
           toast.error("This email is already registered. Please login instead.", { id: toastId });

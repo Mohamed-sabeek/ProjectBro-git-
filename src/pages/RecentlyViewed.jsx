@@ -31,7 +31,9 @@ export default function RecentlyViewed() {
                 }
                 setProjects(fetchedProjects);
             } catch (error) {
-                console.error("Error fetching recently viewed:", error);
+                if (import.meta.env.DEV) {
+                    console.error("Error fetching recently viewed:", error);
+                }
             } finally {
                 setLoading(false);
             }
