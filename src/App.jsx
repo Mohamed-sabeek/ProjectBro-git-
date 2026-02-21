@@ -1,0 +1,61 @@
+import { Routes, Route } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
+import { Toaster } from 'react-hot-toast';
+import Footer from './components/Footer';
+import Navbar from './components/Navbar';
+import ProtectedRoute from './components/ProtectedRoute';
+
+// Lazy Load Pages
+const Home = lazy(() => import('./pages/Home'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ProjectDetails = lazy(() => import('./pages/ProjectDetails'));
+const RecentlyViewed = lazy(() => import('./pages/RecentlyViewed'));
+const StarredProjects = lazy(() => import('./pages/StarredProjects'));
+const About = lazy(() => import('./pages/About'));
+const Privacy = lazy(() => import('./pages/Privacy'));
+const FAQ = lazy(() => import('./pages/FAQ'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+
+function App() {
+  return (
+    <div className="min-h-screen font-sans bg-[#0a0a0a] text-white">
+      <Toaster position="top-center" toastOptions={{
+        style: {
+          background: '#1a1033',
+          color: '#fff',
+          border: '1px solid rgba(139, 92, 246, 0.2)',
+        },
+      }} />
+      <Navbar />
+      <Suspense fallback={
+        <div className="flex justify-center items-center min-h-screen">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-purple-500"></div>
+        </div>
+      }>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/faq" element={<FAQ />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/dashboard" element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          } />
+
+          <Route path="/project/:id" element={<ProjectDetails />} />
+          <Route path="/recently-viewed" element={<RecentlyViewed />} />
+          <Route path="/starred" element={<StarredProjects />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+      <Footer />
+    </div>
+  );
+}
+
+export default App;

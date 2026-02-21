@@ -1,0 +1,146 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== Global Body Styling ===== */
+body {
+  font-family: 'Inter', sans-serif;
+  @apply bg-gradient-to-br from-[#0f0a1f] via-[#140a22] to-[#1a1033] min-h-screen text-white selection:bg-purple-500/30 selection:text-purple-200;
+}
+
+/* ===== Register Page — Premium Card ===== */
+.register-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(139, 92, 246, 0.15);
+  box-shadow:
+    0 8px 32px rgba(139, 92, 246, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: box-shadow 0.4s ease;
+}
+
+.register-card:hover {
+  box-shadow:
+    0 12px 48px rgba(139, 92, 246, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* ===== Register Page — Input Fields ===== */
+.register-input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 14px;
+  padding: 14px 16px;
+  color: #fff;
+  font-size: 0.938rem;
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.register-input::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.register-input:focus {
+  outline: none;
+  border-color: rgba(139, 92, 246, 0.6);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ===== Chrome / Edge Autofill Fix ===== */
+.register-input:-webkit-autofill,
+.register-input:-webkit-autofill:hover,
+.register-input:-webkit-autofill:focus,
+.register-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #1e182e inset !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: rgba(139, 92, 246, 0.2) !important;
+  transition: background-color 5000s ease-in-out 0s;
+  caret-color: #fff;
+}
+
+/* ===== Register Page — Gradient Button ===== */
+.register-btn {
+  background: linear-gradient(135deg, #7c3aed, #8b5cf6, #6366f1);
+  background-size: 200% 200%;
+  color: #fff;
+  font-weight: 700;
+  border-radius: 14px;
+  padding: 14px 0;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, background-position 0.4s ease;
+}
+
+.register-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(139, 92, 246, 0.4);
+  background-position: 100% 0;
+}
+
+.register-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.register-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #4b5563;
+}
+
+/* ===== Password Toggle Icon ===== */
+.password-toggle {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: rgba(109, 60, 212, 0.85);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease;
+}
+
+.password-toggle:hover {
+  color: rgba(139, 92, 246, 0.8);
+}
+
+/* ===== Hide Scrollbar Globally (Cross Browser) ===== */
+
+/* Firefox */
+html,
+body {
+  scrollbar-width: none;
+  /* Hide scrollbar */
+  -ms-overflow-style: none;
+  /* IE and Edge */
+}
+
+/* Chrome, Safari, Opera */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+}
+
+/* ===== Optional: Utility Class (If Needed Later) ===== */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* ===== Custom Project Details Note ===== */
+.preview-note span {
+  color: #a855f7;
+  font-weight: 500;
+}
