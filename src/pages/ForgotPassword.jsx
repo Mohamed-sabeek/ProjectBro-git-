@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "../firebase";
+import { errorLog } from "../utils/logger";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 
@@ -33,7 +34,7 @@ export default function ForgotPassword() {
       }, 2000);
     } catch (error) {
       if (import.meta.env.DEV) {
-        console.error("Password Reset Error:", error.code);
+        errorLog("Password Reset Error:", error.code);
       }
 
       if (error.code === "auth/user-not-found") {

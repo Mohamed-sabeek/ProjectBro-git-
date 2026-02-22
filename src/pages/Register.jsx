@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from "firebase/auth";
 import { setDoc, doc } from "firebase/firestore";
 import { auth, db } from "../firebase";
+import { debugLog, errorLog } from "../utils/logger";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 
@@ -136,7 +137,7 @@ export default function Register() {
       navigate("/");
     } catch (error) {
       if (import.meta.env.DEV) {
-        console.error("Registration Error:", error.code);
+        errorLog("Registration Error:", error.code);
       }
       switch (error.code) {
         case 'auth/email-already-in-use':

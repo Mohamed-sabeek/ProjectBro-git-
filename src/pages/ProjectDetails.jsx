@@ -32,55 +32,56 @@ export default function ProjectDetails() {
     if (!id) return;
 
     const fetchProjectAndHandleView = async () => {
+      debugLog(`fetchProjectAndHandleView called for ID: "${id}". User: ${user?.uid || "GUEST"}`);
       try {
         const docRef = doc(db, "projects", id);
         const docSnap = await getDoc(docRef);
 
         if (docSnap.exists()) {
           const projectData = docSnap.data();
-          setProject({ id: docSnap.id, ...projectData });
+          const fullProjectData = { id: docSnap.id, ...projectData };
+          debugLog(`Project document data received for ${id}:`, fullProjectData);
+          setProject(fullProjectData);
 
-          // Log View
+          // Log View (Analytics)
           logEvent(analytics, 'project_view', {
             id: docSnap.id,
             title: projectData.title,
             category: projectData.category
           });
 
-          // HANDLE VIEW INCREMENT
+          // HANDLE VIEW INCREMENT (Server side via Cloud Function)
           if (role !== "admin" && !hasViewed.current) {
             const uid = auth.currentUser?.uid;
-
             if (uid) {
-              if (!hasViewed.current) {
-                hasViewed.current = true;
+              debugLog(`Incrementing view for project: ${id} by user: ${uid}`);
+              hasViewed.current = true;
 
-                const incrementView = httpsCallable(functions, 'incrementView');
-                incrementView({ projectId: id })
-                  .then((result) => {
-                  })
-                  .catch((err) => {
-                    if (import.meta.env.DEV) {
-                      console.error("Error incrementing view:", err);
-                    }
-                  });
+              const incViewFn = httpsCallable(functions, 'incrementView');
+              try {
+                const result = await incViewFn({ projectId: id });
+                debugLog("incrementView success:", result.data);
 
-                setProject(prev => ({
+                // Optimistically update local state if needed (though project state might be enough)
+                setProject(prev => prev ? ({
                   ...prev,
-                  views: (prev.views || 0) + 1,
-                  viewedBy: { ...prev.viewedBy, [uid]: true }
-                }));
+                  views: (prev.views || 0) + 1
+                }) : null);
+              } catch (err) {
+                errorLog("Error calling incrementView function:", err);
               }
+            } else {
+              debugLog("GUEST user - skipping view increment.");
             }
+          } else if (role === "admin") {
+            debugLog("ADMIN user - bypassing view increment.");
           }
         } else {
-
+          debugLog(`Project document DOES NOT EXIST at path: "projects/${id}"`);
           setProject(null);
         }
       } catch (error) {
-        if (import.meta.env.DEV) {
-          console.error("Critical error fetching project:", error);
-        }
+        errorLog("Project Fetch Error:", error);
         toast.error("Failed to load project details.");
       } finally {
         setLoading(false);
@@ -90,8 +91,7 @@ export default function ProjectDetails() {
     if (!roleLoading) {
       fetchProjectAndHandleView();
     }
-
-  }, [id, role, roleLoading]);
+  }, [id, role, roleLoading, user]);
 
   // 2. Handle User Auth Side Effects
   useEffect(() => {
@@ -108,7 +108,7 @@ export default function ProjectDetails() {
           if (starSnap.exists()) setIsStarred(true);
         } catch (err) {
           if (import.meta.env.DEV) {
-            console.error("Error updating user stats (non-fatal):", err);
+            errorLog("Error updating user stats (non-fatal):", err);
           }
         }
       }
@@ -184,7 +184,7 @@ export default function ProjectDetails() {
 
     } catch (error) {
       if (import.meta.env.DEV) {
-        console.error("Secure Download Failed:", error);
+        errorLog("Secure Download Failed:", error);
       }
       if (error.code === "functions/resource-exhausted") {
         toast.error("Rate Limit Exceeded. Please wait a minute.", { id: toastId });
@@ -218,7 +218,7 @@ export default function ProjectDetails() {
       }
     } catch (error) {
       if (import.meta.env.DEV) {
-        console.error("Star Error:", error);
+        errorLog("Star Error:", error);
       }
       toast.error("Failed to update favorite.");
     }

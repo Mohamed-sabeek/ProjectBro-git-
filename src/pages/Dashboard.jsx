@@ -12,9 +12,11 @@ import toast from "react-hot-toast";
 import SkeletonStats from "../components/SkeletonStats";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LineChart, Line, CartesianGrid } from 'recharts';
 import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User } from 'lucide-react';
+import VerifyEmailScreen from "../components/auth/VerifyEmailScreen";
+import { debugLog, errorLog } from "../utils/logger";
 
 export default function Dashboard() {
-    const { user, role, loading: authLoading } = useAuth();
+    const { user, role, loading: authLoading, verificationRequired } = useAuth();
     const [dataLoading, setDataLoading] = useState(true);
     const navigate = useNavigate();
 
@@ -60,7 +62,7 @@ export default function Dashboard() {
 
     // 2. Data Fetching Effect
     useEffect(() => {
-        if (!user || !role) return;
+        if (!user || !role || verificationRequired) return;
 
         const fetchData = async () => {
             setDataLoading(true);
@@ -72,7 +74,7 @@ export default function Dashboard() {
                 }
             } catch (error) {
                 if (import.meta.env.DEV) {
-                    console.error("Data Fetch Error:", error);
+                    errorLog("Data Fetch Error:", error);
                 }
                 toast.error("Failed to load dashboard data.");
             } finally {
@@ -90,6 +92,7 @@ export default function Dashboard() {
     const [isMoreLoading, setIsMoreLoading] = useState(false);
 
     const fetchAdminData = async (isLoadMore = false) => {
+        debugLog(`fetchAdminData called. isLoadMore: ${isLoadMore}, role: "${role}", uid: "${user?.uid}"`);
         if (isLoadMore && isMoreLoading) return;
         if (!isLoadMore && adminLoading) return;
 
@@ -98,14 +101,19 @@ export default function Dashboard() {
 
         try {
             // 1. Fetch Projects (Paginated)
+            debugLog("Constructing projects query...");
             let q = query(collection(db, "projects"), orderBy("createdAt", "desc"), limit(10));
 
             if (isLoadMore && lastVisible) {
+                debugLog("Using pagination (startAfter)");
                 q = query(collection(db, "projects"), orderBy("createdAt", "desc"), startAfter(lastVisible), limit(10));
             }
 
+            debugLog(`Executing getDocs(projects). Path: "projects"`);
             const snapshot = await getDocs(q);
             const newProjects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+            debugLog(`Received ${snapshot.docs.length} project docs.`);
 
             if (snapshot.docs.length < 10) setHasMore(false);
             else setHasMore(true);
@@ -123,19 +131,20 @@ export default function Dashboard() {
 
             // 2. Fetch Stats (Only on initial load)
             if (!isLoadMore) {
+                debugLog(`Fetching counts for projects...`);
                 const countSnap = await getCountFromServer(collection(db, "projects"));
                 const totalProjects = countSnap.data().count;
+                debugLog(`totalProjects count: ${totalProjects}`);
 
-                const usersCountSnap = await getCountFromServer(
-                    query(
-                        collection(db, "users"),
-                        where("role", "==", "user")
-                    )
+                debugLog(`Constructing users query (role == 'user')...`);
+                const usersQuery = query(
+                    collection(db, "users"),
+                    where("role", "==", "user")
                 );
+                debugLog(`Executing getCountFromServer(users). Request contains where clause.`);
+                const usersCountSnap = await getCountFromServer(usersQuery);
                 const totalUsers = usersCountSnap.data().count;
-
-                // Stats from Current View (Approximation)
-                // In a real app, these should be separate aggregated documents
+                debugLog(`totalUsers count: ${totalUsers}`);
 
                 const today = new Date();
                 const last7Days = [];
@@ -145,7 +154,12 @@ export default function Dashboard() {
                     last7Days.push(d.toISOString().split('T')[0]); // YYYY-MM-DD
                 }
 
-                const statsPromises = last7Days.map(date => getDoc(doc(db, "stats", "downloads", "daily", date)));
+                debugLog(`Fetching daily download stats for:`, last7Days);
+                const statsPromises = last7Days.map(date => {
+                    const path = `stats/downloads/daily/${date}`;
+                    debugLog(`getDoc path: "${path}"`);
+                    return getDoc(doc(db, "stats", "downloads", "daily", date));
+                });
                 const statsSnapshots = await Promise.all(statsPromises);
 
                 const trendData = statsSnapshots.map((snap, index) => ({
@@ -156,11 +170,14 @@ export default function Dashboard() {
                 setDownloadStats(trendData);
 
                 // --- LIFETIME TOTALS FROM GLOBAL STATS DOC ---
+                debugLog(`Fetching global stats document: "stats/global"`);
                 const globalSnap = await getDoc(doc(db, "stats", "global"));
                 const totalDownloads = globalSnap.data()?.totalDownloads || 0;
                 const totalViews = globalSnap.data()?.totalViews || 0;
+                debugLog(`global stats data:`, globalSnap.data());
 
                 // Fetch Most Viewed Project separately
+                debugLog(`Fetching most viewed project...`);
                 const mostViewedSnap = await getDocs(query(collection(db, "projects"), orderBy("views", "desc"), limit(1)));
                 const mostViewedProject = mostViewedSnap.empty ? null : { id: mostViewedSnap.docs[0].id, ...mostViewedSnap.docs[0].data() };
 
@@ -175,9 +192,7 @@ export default function Dashboard() {
             }
 
         } catch (error) {
-            if (import.meta.env.DEV) {
-                console.error("Admin Fetch Error:", error);
-            }
+            errorLog("Dashboard Fetch Error:", error);
             throw error;
         } finally {
             if (isLoadMore) setIsMoreLoading(false);
@@ -233,7 +248,7 @@ export default function Dashboard() {
         } catch (error) {
             if (error.code !== 'permission-denied') {
                 if (import.meta.env.DEV) {
-                    console.error("User Fetch Error:", error);
+                    errorLog("User Fetch Error:", error);
                 }
                 throw error;
             } else {
@@ -302,11 +317,25 @@ export default function Dashboard() {
 
             // 1. Upload Project File (ZIP)
             if (modalForm.file) {
-                const fileRef = ref(storage, `project-files/${Date.now()}_${modalForm.file.name}`);
-                const snapshot = await uploadBytes(fileRef, modalForm.file);
-                fileURL = await getDownloadURL(snapshot.ref);
-                filePath = snapshot.ref.fullPath;
-                fileName = modalForm.file.name;
+                try {
+                    // --- FORENSIC LOGGING START ---
+                    debugLog("Storage Upload Request - UID:", currentUser?.uid);
+                    const fullPath = `project-files/${Date.now()}_${modalForm.file.name}`;
+                    debugLog("Requested File Path:", fullPath);
+                    // --- FORENSIC LOGGING END ---
+
+                    const snapshot = await uploadBytes(fileRef, modalForm.file);
+                    debugLog("Upload success. Snapshot:", snapshot);
+
+                    debugLog("Fetching download URL...");
+                    fileURL = await getDownloadURL(snapshot.ref);
+                    filePath = snapshot.ref.fullPath;
+                    fileName = modalForm.file.name;
+                    debugLog("File URL obtained:", fileURL);
+                } catch (storageErr) {
+                    errorLog("Storage Operation Failed:", storageErr);
+                    throw storageErr;
+                }
             }
 
             // 2. Upload Screenshots (Compressed)
@@ -323,7 +352,7 @@ export default function Dashboard() {
                         return { url, path: snapshot.ref.fullPath };
                     } catch (err) {
                         if (import.meta.env.DEV) {
-                            console.error("Compression/Upload Error:", err);
+                            errorLog("Compression/Upload Error:", err);
                         }
                         return null;
                     }
@@ -372,7 +401,7 @@ export default function Dashboard() {
 
         } catch (error) {
             if (import.meta.env.DEV) {
-                console.error("Submit Error:", error);
+                errorLog("Submit Error:", error);
             }
             toast.error(`Error: ${error.message}`, { id: toastId });
         } finally {
@@ -392,7 +421,7 @@ export default function Dashboard() {
             toast.success("Project deleted.", { id: toastId });
         } catch (error) {
             if (import.meta.env.DEV) {
-                console.error("Delete Error:", error);
+                errorLog("Delete Error:", error);
             }
             toast.error("Error deleting project.", { id: toastId });
         }
@@ -422,13 +451,15 @@ export default function Dashboard() {
             toast.success("Logged out successfully");
         } catch (e) {
             if (import.meta.env.DEV) {
-                console.error(e);
+                errorLog(e);
             }
         }
     };
 
     // --- Render Loading ---
-    if (authLoading || dataLoading) {
+    // If auth is loading, we ALWAYS show skeleton.
+    // If data is loading, we show skeleton UNLESS verification is required (in which case we show verification screen)
+    if (authLoading || (dataLoading && !verificationRequired)) {
         return (
             <div className="min-h-screen bg-[#0a0a0a] text-white p-8 max-w-7xl mx-auto">
                 <SkeletonStats />
@@ -442,6 +473,10 @@ export default function Dashboard() {
 
     // --- Admin View ---
     if (role === "admin") {
+        if (verificationRequired) {
+            return <VerifyEmailScreen />;
+        }
+
         return (
             <AdminDashboard
                 stats={stats}

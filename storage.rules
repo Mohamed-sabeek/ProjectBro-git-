@@ -1,17 +1,27 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    
+
     // =========================
     // Helper Functions
     // =========================
+
     function isLoggedIn() {
       return request.auth != null;
     }
-    
+
+    // Verified normal users only
+    function isUserVerified() {
+      return isLoggedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    // Admin check (no email verification required)
     function isAdmin() {
-      return isLoggedIn() && 
-        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "admin";
+      return isLoggedIn()
+        && firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.role == "admin";
     }
 
     function isImage() {
@@ -19,7 +29,7 @@ service firebase.storage {
     }
 
     function isZip() {
-      return request.resource.contentType.matches('application/zip') || 
+      return request.resource.contentType.matches('application/zip') ||
              request.resource.contentType.matches('application/x-zip-compressed') ||
              request.resource.contentType.matches('application/x-rar-compressed');
     }
@@ -29,37 +39,37 @@ service firebase.storage {
     // =========================
     match /project-files/{fileName} {
 
-      // 🔒 CRITICAL FIX:
-      // Block all direct public access.
-      // Files must be accessed only via signed URLs from Cloud Functions.
-      allow read: if false;
+      // ✅ Only admin can read (needed for getDownloadURL)
+      allow read: if isAdmin();
 
-      // Only Admin can upload/delete project files
-      allow write: if isAdmin() 
-                   && isZip() 
-                   && request.resource.size < 50 * 1024 * 1024; // Max 50MB
+      // ✅ Only admin can upload/delete ZIP files
+      allow write: if isAdmin()
+                   && isZip()
+                   && request.resource.size < 50 * 1024 * 1024;
     }
 
     // =========================
     // Project Screenshots
     // =========================
     match /project-screenshots/{fileName} {
-      allow read: if true; // Screenshots can remain public
-      
-      allow write: if isAdmin() 
-                   && isImage() 
-                   && request.resource.size < 5 * 1024 * 1024; // Max 5MB
+
+      allow read: if true;
+
+      allow write: if isAdmin()
+                   && isImage()
+                   && request.resource.size < 5 * 1024 * 1024;
     }
 
     // =========================
     // User Avatars
     // =========================
     match /avatars/{userId} {
+
       allow read: if true;
 
-      allow write: if isLoggedIn() 
-                   && request.auth.uid == userId 
-                   && isImage() 
+      allow write: if isUserVerified()
+                   && request.auth.uid == userId
+                   && isImage()
                    && request.resource.size < 2 * 1024 * 1024;
     }
   }

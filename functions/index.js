@@ -21,7 +21,8 @@ exports.onProjectCreated = onDocumentCreated(
             await statsRef.set({
                 totalProjects: FieldValue.increment(1)
             }, { merge: true });
-            console.log("Stats: Incremented totalProjects");
+            // Log success internally if needed, but keeping it clean for production
+            // console.log("Stats: Incremented totalProjects");
         } catch (error) {
             console.error("Error updating project stats:", error);
         }
@@ -38,7 +39,7 @@ exports.onProjectDeleted = onDocumentDeleted(
             await statsRef.set({
                 totalProjects: FieldValue.increment(-1)
             }, { merge: true });
-            console.log("Stats: Decremented totalProjects");
+            // console.log("Stats: Decremented totalProjects");
         } catch (error) {
             console.error("Error updating project stats:", error);
         }
@@ -58,7 +59,7 @@ exports.onUserCreated = onDocumentCreated(
                 await statsRef.set({
                     totalUsers: FieldValue.increment(1)
                 }, { merge: true });
-                console.log("Stats: Incremented totalUsers");
+                // console.log("Stats: Incremented totalUsers");
             } catch (error) {
                 console.error("Error updating user stats:", error);
             }
@@ -106,11 +107,12 @@ exports.secureDownload = onCall(
         const role = userSnap.exists ? userSnap.data().role : "undefined";
         const isAdmin = role === "admin";
 
-        console.log(`SecureDownload Request - UID: ${uid}, Role: ${role}, IsAdmin: ${isAdmin}`);
+        // Sanitize log for production
+        // console.log(`SecureDownload Request - Project: ${projectId}`);
 
         // If Admin, bypass everything and return URL immediately
         if (isAdmin) {
-            console.log("Admin download - bypassing limits and stats.");
+            // console.log("Admin download - bypassing limits and stats.");
             const projectDoc = await projectRef.get();
             if (!projectDoc.exists) {
                 throw new HttpsError("not-found", "Project not found");
@@ -173,10 +175,10 @@ exports.secureDownload = onCall(
                     // If downloaded within last 24 hours (24 * 60 * 60 * 1000 = 86400000 ms)
                     if (now - lastDownloadAt < 86400000) {
                         shouldIncrement = false;
-                        console.log(`Download within 24h - skipping increment for project ${projectId}`);
+                        // console.log(`Download within 24h - skipping increment for project ${projectId}`);
                     }
                 } else {
-                    console.log(`First time download (or >24h) - will increment for project ${projectId}`);
+                    // console.log(`First time download (or >24h) - will increment for project ${projectId}`);
                 }
 
                 // 4. Writes
@@ -251,7 +253,7 @@ exports.secureDownload = onCall(
             return result;
 
         } catch (error) {
-            console.error("Transaction failure:", error);
+            console.error("Transaction failure:", error.message || "Unknown error");
             if (error instanceof HttpsError) {
                 throw error; // Re-throw HttpsErrors as is
             }
@@ -337,7 +339,7 @@ exports.incrementView = onCall(
             return { success: true };
 
         } catch (error) {
-            console.error("View Transaction failure:", error);
+            console.error("View Transaction failure:", error.message || "Unknown error");
             if (error instanceof HttpsError) {
                 throw error;
             }
@@ -383,9 +385,9 @@ exports.deleteProject = onCall(
             if (projectData.filePath) {
                 try {
                     await bucket.file(projectData.filePath).delete();
-                    console.log(`Deleted ZIP: ${projectData.filePath}`);
+                    // console.log(`Deleted ZIP: ${projectData.filePath}`);
                 } catch (err) {
-                    console.warn(`Failed to delete ZIP (${projectData.filePath}):`, err.message);
+                    console.warn(`Failed to delete ZIP:`, err.message);
                 }
             }
 
@@ -394,9 +396,9 @@ exports.deleteProject = onCall(
                 await Promise.all(projectData.screenshotPaths.map(async (path) => {
                     try {
                         await bucket.file(path).delete();
-                        console.log(`Deleted Screenshot: ${path}`);
+                        // console.log(`Deleted Screenshot: ${path}`);
                     } catch (err) {
-                        console.warn(`Failed to delete screenshot (${path}):`, err.message);
+                        console.warn(`Failed to delete screenshot:`, err.message);
                     }
                 }));
             }
@@ -407,7 +409,7 @@ exports.deleteProject = onCall(
             return { success: true, message: "Project and files deleted successfully." };
 
         } catch (error) {
-            console.error("Delete Project Error:", error);
+            console.error("Delete Project Error:", error.message || "Unknown error");
             if (error instanceof HttpsError) {
                 throw error;
             }

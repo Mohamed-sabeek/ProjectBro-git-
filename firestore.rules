@@ -2,14 +2,26 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    /* =========================
+       HELPER FUNCTIONS
+    ========================== */
+
     function isLoggedIn() {
       return request.auth != null;
     }
 
+    function isOwner(userId) {
+      return isLoggedIn() && request.auth.uid == userId;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
     function isAdmin() {
-      return isLoggedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+      return isLoggedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().data.role == "admin";
     }
 
     /* =========================
@@ -17,55 +29,65 @@ service cloud.firestore {
     ========================== */
     match /users/{userId} {
 
-      // 1. Create: Allow if uid matches. Role must be 'user' (enforced by function, but good to check here if possible, 
-      //    though difficult without comparing incoming data deeply. We assume backend function sets it initially or client sets it to user).
-      //    Better: Allow create, but ensure 'role' is NOT 'admin' in the incoming data.
-      allow create: if isLoggedIn() && request.auth.uid == userId && 
-                    (!('role' in request.resource.data) || request.resource.data.role == 'user');
+      // ✅ CREATE
+      // User can create their own doc
+      // Role must NOT be admin
+      allow create: if isOwner(userId)
+        && (
+          !('role' in request.resource.data)
+          || request.resource.data.role == "user"
+        );
 
-      // 2. Update: Allow if uid matches AND 'role' is NOT being modified
-      allow update: if isLoggedIn() && request.auth.uid == userId && 
-                    (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
+      // ✅ UPDATE
+      // User can update their own profile
+      // But CANNOT modify role
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data)
+             .affectedKeys()
+             .hasAny(['role']);
 
-      // 3. Delete: Block deletion by user (Admin only via function or console)
+      // ❌ DELETE blocked (admin via Admin SDK only)
       allow delete: if false;
 
-      // Admin can read any user document; User can read their own
-      allow get: if isAdmin() || (isLoggedIn() && request.auth.uid == userId);
-      
-      // Allow specific list queries (e.g. stats count) ONLY for role == 'user'
+      // ✅ READ
+      // User can read their own document
+      allow get: if isOwner(userId) || isAdmin();
+
+      // ❌ LIST users blocked for normal users
       allow list: if isAdmin();
 
-      /* Subcollections strict control */
-      
-      // Allow read/write for UI interactions
+
+      /* =========================
+         SUBCOLLECTIONS
+      ========================== */
+
       match /starred/{docId} {
-        allow read, write: if isLoggedIn() && request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
       }
+
       match /recentlyViewed/{docId} {
-         allow read, write: if isLoggedIn() && request.auth.uid == userId;
-      }
-      match /downloadHistory/{docId} { // Legacy support if needed, or migration
-         allow read, write: if isLoggedIn() && request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
       }
 
-      // STRICT: Downloads managed by Cloud Function only
+      match /downloadHistory/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      /* 🔐 Downloads managed by Cloud Function */
       match /downloads/{docId} {
-        allow read: if isLoggedIn() && request.auth.uid == userId;
-        allow delete: if isLoggedIn() && request.auth.uid == userId;
-        allow create, update: if false; // Block client writes (creation/updates)
+        allow read, delete: if isOwner(userId);
+        allow create, update: if false;
       }
 
-      // STRICT: Views managed by Cloud Function only
+      /* 🔐 Views managed by Cloud Function */
       match /views/{docId} {
-        allow read: if isLoggedIn() && request.auth.uid == userId;
-        allow write: if false; // Block client writes
+        allow read: if isOwner(userId);
+        allow write: if false;
       }
-      
-      // Rate limits managed by Cloud Function only
+
+      /* 🔐 Internal rate limiting */
       match /rateLimits/{docId} {
-         allow read: if false; // Internal system use
-         allow write: if false;
+        allow read, write: if false;
       }
     }
 
@@ -73,17 +95,21 @@ service cloud.firestore {
        PROJECTS COLLECTION
     ========================== */
     match /projects/{projectId} {
-      // Anyone can read projects
-      allow read: if true;
 
-      // Only admin can create, update projects
-      // STRICT: Deletion must be done via Cloud Function (Admin SDK)
+      // 🌍 Public read allowed
+      allow get, list: if true;
+
+      // 🔐 Only admin can create/update
       allow create, update: if isAdmin();
+
+      // ❌ Deletion only via Admin SDK
       allow delete: if false;
     }
 
-    // SECURE: Project Secrets (File URLs)
-    // Only accessible via Admin SDK (Cloud Functions)
+    /* =========================
+       PROJECT SECRETS
+       (Only Cloud Functions via Admin SDK)
+    ========================== */
     match /projectSecrets/{projectId} {
       allow read, write: if false;
     }
@@ -91,12 +117,14 @@ service cloud.firestore {
     /* =========================
        GLOBAL STATS
     ========================== */
-    match /stats/{stat=**} {
-      // Anyone can read stats (including subcollections)
+    match /stats/{document=**} {
+
+      // Public read allowed
       allow read: if true;
 
-      // Only admin (or Cloud Function via Admin SDK) can modify
+      // Only admin (or Admin SDK) can modify
       allow write: if isAdmin();
     }
+
   }
 }
