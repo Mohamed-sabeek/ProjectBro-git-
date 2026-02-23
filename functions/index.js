@@ -66,6 +66,30 @@ exports.onUserCreated = onDocumentCreated(
         }
     });
 
+exports.onUserDeleted = onDocumentDeleted(
+    {
+        document: "users/{userId}",
+        region: "us-central1",
+    },
+    async (event) => {
+        try {
+            const userData = event.data?.data();
+
+            if (userData && userData.role === "user") {
+                await statsRef.set(
+                    {
+                        totalUsers: FieldValue.increment(-1),
+                    },
+                    { merge: true }
+                );
+            }
+        } catch (error) {
+            console.error("Error updating user deletion stats:", error);
+        }
+    }
+);
+
+
 // --- CALLABLE FUNCTIONS ---
 
 exports.secureDownload = onCall(
@@ -79,6 +103,14 @@ exports.secureDownload = onCall(
             throw new HttpsError(
                 "unauthenticated",
                 "The function must be called while authenticated."
+            );
+        }
+
+        // 🔐 Enforce Email Verification (Backend Protection)
+        if (!request.auth.token.email_verified) {
+            throw new HttpsError(
+                "permission-denied",
+                "Please verify your email before downloading."
             );
         }
 
@@ -221,10 +253,6 @@ exports.secureDownload = onCall(
                         date: today
                     }, { merge: true });
 
-                    // SCALE: Update GLOBAL Stats (Aggregated)
-                    transaction.set(statsRef, {
-                        totalDownloads: FieldValue.increment(1)
-                    }, { merge: true });
                 }
 
                 // GENERATE SIGNED URL
@@ -249,6 +277,12 @@ exports.secureDownload = onCall(
                     url: signedUrl // Return signed URL
                 };
             });
+
+            if (result.incremented) {
+                await statsRef.set({
+                    totalDownloads: FieldValue.increment(1)
+                }, { merge: true });
+            }
 
             return result;
 
@@ -330,11 +364,11 @@ exports.incrementView = onCall(
                     date: today
                 }, { merge: true });
 
-                // SCALE: Update GLOBAL Stats (Aggregated)
-                transaction.set(statsRef, {
-                    totalViews: FieldValue.increment(1)
-                }, { merge: true });
             });
+
+            await statsRef.set({
+                totalViews: FieldValue.increment(1)
+            }, { merge: true });
 
             return { success: true };
 
@@ -416,3 +450,48 @@ exports.deleteProject = onCall(
             throw new HttpsError("internal", "Failed to delete project: " + error.message);
         }
     });
+
+exports.listUnverifiedUsers = onCall(
+    {
+        region: "us-central1"
+    },
+    async (request) => {
+        // 1. Mandatory Auth Check
+        if (!request.auth) {
+            throw new HttpsError("unauthenticated", "Authentication required.");
+        }
+
+        // 2. Mandatory Admin Role Check (Firestore based)
+        const callerUid = request.auth.uid;
+        const callerSnap = await db.collection("users").doc(callerUid).get();
+        if (!callerSnap.exists || callerSnap.data().role !== "admin") {
+            throw new HttpsError("permission-denied", "Only admins can access this data.");
+        }
+
+        try {
+            // 3. Fetch up to 1000 users (Standard Firebase Auth limit per request)
+            const listUsersResult = await admin.auth().listUsers(1000);
+
+            // 4. Filter for unverified emails
+            const unverifiedUsers = listUsersResult.users
+                .filter(user => !user.emailVerified)
+                .map(user => ({
+                    uid: user.uid,
+                    email: user.email,
+                    creationTime: user.metadata.creationTime
+                }));
+
+            // 5. Return sanitized data
+            return {
+                totalUnverified: unverifiedUsers.length,
+                users: unverifiedUsers
+            };
+
+        } catch (error) {
+            console.error("List Unverified Users Error:", error);
+            throw new HttpsError("internal", "Failed to fetch user list: " + error.message);
+        }
+    }
+);
+
+// ... End of Functions ...

@@ -102,8 +102,8 @@ export default function Privacy() {
                         For privacy-related inquiries, contact us at:
                     </p>
                     <div className="flex flex-col items-center gap-8 mt-4">
-                        <a href="mailto:safeeofficial1730@gmail.com" className="relative z-10 text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400 hover:opacity-80 transition duration-300">
-                            safeeofficial1730@gmail.com
+                        <a href="mailto:projectbro.web@gmail.com" className="relative z-10 text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400 hover:opacity-80 transition duration-300">
+                            projectbro.web@gmail.com
                         </a>
 
                         <div className="flex flex-col items-center gap-6 w-full">

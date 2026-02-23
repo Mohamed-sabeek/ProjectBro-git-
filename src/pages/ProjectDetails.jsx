@@ -5,6 +5,7 @@ import { sendEmailVerification } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { db, auth, functions } from "../firebase";
 import { useAuth } from "../context/AuthContext";
+import { debugLog, errorLog } from "../utils/logger";
 import toast from "react-hot-toast";
 import { logEvent } from "firebase/analytics";
 import { analytics } from "../firebase";
@@ -146,9 +147,13 @@ export default function ProjectDetails() {
       return;
     }
 
-    if (role !== "admin" && !user.emailVerified) {
-      toast.error("Please verify your email to download.");
-      return;
+    if (role !== "admin") {
+      await user.reload(); // Force refresh auth state from Firebase
+      await user.getIdToken(true);
+      if (!user.emailVerified) {
+        toast.error("Please verify your email before downloading.");
+        return;
+      }
     }
 
     setDownloading(true);
@@ -169,19 +174,23 @@ export default function ProjectDetails() {
         }
 
         if (result.data.url) {
-          window.open(result.data.url, "_blank");
+          const link = document.createElement("a");
+          link.href = result.data.url;
+          link.target = "_self";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
           toast.success("Download started!", { id: toastId });
 
-          // Log Download
           logEvent(analytics, 'project_download', {
             id: project.id,
             title: project.title
           });
-        } else {
-          toast.error("Secure download URL not available.", { id: toastId });
         }
+      } else {
+        toast.error("Secure download URL not available.", { id: toastId });
       }
-
     } catch (error) {
       if (import.meta.env.DEV) {
         errorLog("Secure Download Failed:", error);
@@ -314,8 +323,12 @@ export default function ProjectDetails() {
               <div className="flex items-center gap-2 text-yellow-500 text-sm bg-yellow-500/5 px-4 py-2 rounded-lg border border-yellow-500/10">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></svg>
                 <div className="flex flex-col">
-                  <span>
-                    Please verify your email to download this project.
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-medium">Please verify your email to download this project.</span>
+                    <span className="opacity-90">After verifying, click the Download button again.</span>
+                    <span className="text-xs opacity-75">If it still doesn't work, refresh the page once.</span>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
                     <button
                       onClick={async () => {
                         const toastId = toast.loading("Sending verification email...");
@@ -326,12 +339,12 @@ export default function ProjectDetails() {
                           toast.error("Failed to send email: " + err.message, { id: toastId });
                         }
                       }}
-                      className="underline hover:text-yellow-400 font-bold ml-2"
+                      className="text-yellow-400 hover:text-yellow-300 font-bold underline transition-colors"
                     >
                       Resend Verification Email
                     </button>
-                  </span>
-                  <span className="text-xs opacity-75 mt-1">If you don’t see the email, please check your Spam or Promotions folder.</span>
+                    <span className="text-[10px] opacity-50">• Check Spam/Promotions folder</span>
+                  </div>
                 </div>
               </div>
             )}

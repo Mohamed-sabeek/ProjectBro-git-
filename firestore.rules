@@ -53,7 +53,7 @@ service cloud.firestore {
       // User can read their own document
       allow get: if isOwner(userId) || isAdmin();
 
-      // ❌ LIST users blocked for normal users
+      // ❌ LIST (Admins only)
       allow list: if isAdmin();
 
 

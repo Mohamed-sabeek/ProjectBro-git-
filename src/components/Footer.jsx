@@ -10,7 +10,7 @@ export default function Footer() {
                     <Link to="/about" className="hover:text-purple-400 transition-colors">About</Link>
                     <Link to="/privacy" className="hover:text-purple-400 transition-colors">Privacy</Link>
                     <Link to="/faq" className="hover:text-purple-400 transition-colors">FAQ</Link>
-                    <a href="mailto:safeeofficial1730@gmail.com" className="hover:text-purple-400 transition-colors">Contact</a>
+                    <a href="mailto:projectbro.web@gmail.com" className="hover:text-purple-400 transition-colors">Contact</a>
                 </div>
             </div>
         </footer>

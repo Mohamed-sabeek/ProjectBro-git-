@@ -46,6 +46,8 @@ export default function Home() {
 
   const fetchStats = async () => {
     try {
+      // 1. Fetch Global Stats for Projects, Downloads, and Users (Pre-calculated)
+      // This is the primary source for guests to avoid 403/Permission errors.
       const statsRef = doc(db, "stats", "global");
       const statsSnap = await getDoc(statsRef);
 
@@ -56,9 +58,23 @@ export default function Home() {
           downloads: data.totalDownloads || 0,
           users: data.totalUsers || 0
         });
-      } else {
-        // Handle case where stats document doesn't exist yet (e.g. fresh deploy)
-        setStats({ projects: 0, downloads: 0, users: 0 });
+      }
+
+      // 2. Live User Count Override (Admins Only)
+      // If the user is logged in (likely the admin), attempt to refresh with live data.
+      if (auth.currentUser) {
+        try {
+          const usersQuery = query(
+            collection(db, "users"),
+            where("role", "==", "user")
+          );
+          const userCountSnap = await getCountFromServer(usersQuery);
+          const liveUserCount = userCountSnap.data().count;
+
+          setStats(prev => ({ ...prev, users: liveUserCount }));
+        } catch (error) {
+          // Silent catch: Users with no permissions will just see the document value.
+        }
       }
     } catch (error) {
       if (import.meta.env.DEV) {

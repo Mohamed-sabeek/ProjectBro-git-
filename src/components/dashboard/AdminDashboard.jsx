@@ -1,6 +1,10 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LineChart, Line, CartesianGrid } from 'recharts';
-import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User } from 'lucide-react';
+import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User, Shield, Users } from 'lucide-react';
+import { httpsCallable } from "firebase/functions";
+import { functions } from "../../firebase";
+import toast from "react-hot-toast";
 
 export default function AdminDashboard({
     stats,
@@ -28,6 +32,31 @@ export default function AdminDashboard({
     updateSnippet,
 }) {
     const navigate = useNavigate();
+
+    // --- Unverified Users State ---
+    const [unverifiedUsers, setUnverifiedUsers] = useState([]);
+    const [loadingUnverified, setLoadingUnverified] = useState(false);
+    const [showUnverifiedModal, setShowUnverifiedModal] = useState(false);
+
+    const handleFetchUnverified = async () => {
+        setLoadingUnverified(true);
+        const toastId = toast.loading("Fetching unverified users...");
+        try {
+            const listFn = httpsCallable(functions, "listUnverifiedUsers");
+            const result = await listFn();
+            setUnverifiedUsers(result.data.users || []);
+            setShowUnverifiedModal(true);
+            toast.success(`Found ${result.data.totalUnverified} unverified users.`, { id: toastId });
+        } catch (error) {
+            console.error("Fetch Unverified Error:", error);
+            const message = error.code === "permission-denied"
+                ? "Access denied. Admin privileges required."
+                : "Failed to fetch unverified users.";
+            toast.error(message, { id: toastId });
+        } finally {
+            setLoadingUnverified(false);
+        }
+    };
 
     const filteredProjects = adminProjects.filter(p =>
         p.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -129,7 +158,19 @@ export default function AdminDashboard({
                                     <div className="text-xs text-gray-400">Add to collection</div>
                                 </div>
                             </button>
-                            <div className="text-center text-gray-500 text-sm mt-4">More tools coming soon</div>
+                            <button
+                                onClick={handleFetchUnverified}
+                                disabled={loadingUnverified}
+                                className="bg-white/5 hover:bg-white/10 p-4 rounded-xl text-left transition flex items-center gap-3 border border-white/5 group disabled:opacity-50"
+                            >
+                                <div className="p-3 bg-blue-500/20 rounded-lg group-hover:bg-blue-500/30 transition-colors">
+                                    <Shield className="w-6 h-6 text-blue-400" />
+                                </div>
+                                <div>
+                                    <div className="font-bold text-white">Unverified Users</div>
+                                    <div className="text-xs text-gray-400">Security Audit</div>
+                                </div>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -332,6 +373,64 @@ export default function AdminDashboard({
                             <button onClick={() => setIsModalOpen(false)} className="px-6 py-2.5 rounded-xl text-gray-300 hover:bg-white/5 transition font-medium">Cancel</button>
                             <button onClick={handleModalSubmit} disabled={uploading} className={`px-8 py-2.5 rounded-xl text-white font-bold shadow-lg transition transform hover:-translate-y-0.5 ${uploading ? "bg-gray-600 cursor-not-allowed" : "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500"}`}>
                                 {uploading ? <span className="flex items-center gap-2"><svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Saving...</span> : (modalMode === "create" ? "Create Project" : "Save Changes")}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {/* Unverified Users Modal */}
+            {showUnverifiedModal && (
+                <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex items-center justify-center p-4">
+                    <div className="bg-[#0f0a1e] border border-purple-500/30 w-full max-w-2xl rounded-3xl shadow-2xl flex flex-col max-h-[85vh]">
+                        <div className="p-6 border-b border-purple-500/20 flex justify-between items-center bg-[#1a1033] rounded-t-3xl">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 bg-blue-500/20 rounded-lg">
+                                    <Users className="w-6 h-6 text-blue-400" />
+                                </div>
+                                <div>
+                                    <h2 className="text-2xl font-bold text-white">Unverified Users</h2>
+                                    <p className="text-sm text-gray-400">Total: {unverifiedUsers.length}</p>
+                                </div>
+                            </div>
+                            <button onClick={() => setShowUnverifiedModal(false)} className="p-2 hover:bg-white/10 rounded-full transition text-gray-400 hover:text-white">
+                                <X className="w-6 h-6" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
+                            {unverifiedUsers.length > 0 ? (
+                                <div className="space-y-4">
+                                    {unverifiedUsers.map((u) => (
+                                        <div key={u.uid} className="bg-white/5 p-4 rounded-2xl border border-white/5 hover:border-blue-500/30 transition-all group">
+                                            <div className="flex justify-between items-start">
+                                                <div className="space-y-1">
+                                                    <p className="font-medium text-gray-200 group-hover:text-blue-400 transition-colors">{u.email}</p>
+                                                    <p className="text-xs text-gray-500 font-mono">UID: {u.uid}</p>
+                                                </div>
+                                                <p className="text-xs text-blue-400 font-medium">
+                                                    Joined: {new Date(u.creationTime).toLocaleDateString()}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="py-20 text-center">
+                                    <div className="bg-blue-500/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                                        <Shield className="w-8 h-8 text-blue-400" />
+                                    </div>
+                                    <h3 className="text-xl font-bold text-white mb-2">No unverified users</h3>
+                                    <p className="text-gray-400">All currently registered users have verified their email addresses.</p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="p-6 border-t border-purple-500/20 flex justify-end bg-[#1a1033] rounded-b-3xl">
+                            <button
+                                onClick={() => setShowUnverifiedModal(false)}
+                                className="px-8 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 rounded-xl text-white font-bold shadow-lg transition transform hover:-translate-y-0.5"
+                            >
+                                Close
                             </button>
                         </div>
                     </div>
