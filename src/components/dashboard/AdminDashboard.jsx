@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LineChart, Line, CartesianGrid } from 'recharts';
 import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User, Shield, Users } from 'lucide-react';
 import { httpsCallable } from "firebase/functions";
-import { functions } from "../../firebase";
+import { collection, query, orderBy, limit, getDocs } from "firebase/firestore";
+import { functions, db } from "../../firebase";
 import toast from "react-hot-toast";
 
 export default function AdminDashboard({
@@ -37,6 +38,37 @@ export default function AdminDashboard({
     const [unverifiedUsers, setUnverifiedUsers] = useState([]);
     const [loadingUnverified, setLoadingUnverified] = useState(false);
     const [showUnverifiedModal, setShowUnverifiedModal] = useState(false);
+
+    // --- Most Downloads State ---
+    const [mostDownloaded, setMostDownloaded] = useState(null);
+    const [mostDownloadedLoading, setMostDownloadedLoading] = useState(true);
+
+    const fetchMostDownloaded = async () => {
+        setMostDownloadedLoading(true);
+        try {
+            const q = query(
+                collection(db, "projects"),
+                orderBy("downloadCount", "desc"),
+                limit(1)
+            );
+            const querySnapshot = await getDocs(q);
+            if (!querySnapshot.empty) {
+                const projectDoc = querySnapshot.docs[0];
+                setMostDownloaded({ id: projectDoc.id, ...projectDoc.data() });
+            } else {
+                setMostDownloaded(null);
+            }
+        } catch (error) {
+            console.error("Error fetching most downloaded project:", error);
+        } finally {
+            setMostDownloadedLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchMostDownloaded();
+    }, []);
+
 
     const handleFetchUnverified = async () => {
         setLoadingUnverified(true);
@@ -103,6 +135,13 @@ export default function AdminDashboard({
                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Trophy className="w-16 h-16 text-yellow-500" /></div>
                         <h3 className="text-gray-400 text-sm font-medium uppercase tracking-wider mb-2 flex items-center gap-2"><Trophy className="w-4 h-4" /> Most Views</h3>
                         <p className="text-xl font-bold text-yellow-400 truncate" title={stats.mostViewed?.title}>{stats.mostViewed?.title || "N/A"}</p>
+                    </div>
+                    <div className="bg-[#131313] border border-white/5 p-6 rounded-2xl shadow-lg relative overflow-hidden group">
+                        <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Trophy className="w-16 h-16 text-emerald-500" /></div>
+                        <h3 className="text-gray-400 text-sm font-medium uppercase tracking-wider mb-2 flex items-center gap-2"><Trophy className="w-4 h-4" /> Most Downloads</h3>
+                        <p className="text-xl font-bold text-emerald-400 truncate" title={mostDownloaded?.title}>
+                            {mostDownloadedLoading ? "Loading..." : (mostDownloaded?.title || "N/A")}
+                        </p>
                     </div>
                     <div className="bg-[#131313] border border-white/5 p-6 rounded-2xl shadow-lg relative overflow-hidden group">
                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><User className="w-16 h-16 text-purple-500" /></div>
@@ -335,7 +374,29 @@ export default function AdminDashboard({
                                                 </>}
                                             </div>
                                         </div>
-                                        {editingProject?.fileName && !modalForm.file && <p className="text-xs text-gray-500 mt-2">Current: {editingProject.fileName}</p>}
+                                        {(editingProject?.fileName || editingProject?.filePath) && !modalForm.file && (
+                                            <div className="mt-3 flex items-center justify-between p-3 bg-purple-500/10 border border-purple-500/20 rounded-lg transition-all duration-300 ease-in-out">
+                                                <div className="flex items-center gap-2 overflow-hidden">
+                                                    <FileText className="w-4 h-4 text-purple-400 shrink-0" />
+                                                    <div className="flex flex-col overflow-hidden">
+                                                        <span className="text-[10px] text-gray-500 uppercase font-bold tracking-tighter">Current File</span>
+                                                        <span className="text-xs text-gray-300 truncate font-medium" title={editingProject?.fileName || editingProject?.filePath}>
+                                                            {editingProject?.fileName || editingProject?.filePath?.split('/').pop() || "Project File"}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                {editingProject?.fileURL && (
+                                                    <a
+                                                        href={editingProject.fileURL}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-[10px] text-purple-400 hover:text-purple-300 font-bold uppercase border border-purple-500/30 px-2 py-1 rounded-md hover:bg-purple-500/10 transition-colors shrink-0"
+                                                    >
+                                                        Download
+                                                    </a>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                     <div>
                                         <label className="block text-gray-400 mb-2 text-sm font-semibold">Screenshots (Max 3)</label>
@@ -359,7 +420,17 @@ export default function AdminDashboard({
                                             {modalForm.existingScreenshots.map((url, i) => (
                                                 <div key={i} className="relative group">
                                                     <img src={url} alt="Saved" loading="lazy" className="h-16 w-auto rounded-lg border border-purple-500/20" />
-                                                    <button type="button" onClick={() => setModalForm({ ...modalForm, existingScreenshots: modalForm.existingScreenshots.filter((_, idx) => idx !== i) })} className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center shadow-sm hover:bg-red-600 transition"><X className="w-3 h-3" /></button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setModalForm(prev => ({
+                                                            ...prev,
+                                                            existingScreenshots: prev.existingScreenshots.filter((_, idx) => idx !== i),
+                                                            existingScreenshotPaths: (prev.existingScreenshotPaths || []).filter((_, idx) => idx !== i)
+                                                        }))}
+                                                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center shadow-sm hover:bg-red-600 transition"
+                                                    >
+                                                        <X className="w-3 h-3" />
+                                                    </button>
                                                 </div>
                                             ))}
                                         </div>

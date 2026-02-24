@@ -5,7 +5,7 @@ import { signOut } from "firebase/auth";
 import { useAuth } from "../context/AuthContext";
 import AdminDashboard from "../components/dashboard/AdminDashboard";
 import { useNavigate, Link } from "react-router-dom";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import imageCompression from 'browser-image-compression';
 import { httpsCallable } from "firebase/functions";
 import toast from "react-hot-toast";
@@ -273,7 +273,7 @@ export default function Dashboard() {
     const openCreateModal = () => {
         setModalMode("create");
         setModalForm({
-            title: "", description: "", category: "Web", language: "JavaScript", languages: ["JavaScript"], file: null, code: "", codeSnippets: [], screenshots: [], existingScreenshots: []
+            title: "", description: "", category: "Web", language: "JavaScript", languages: ["JavaScript"], file: null, code: "", codeSnippets: [], screenshots: [], existingScreenshots: [], existingScreenshotPaths: []
         });
         setIsModalOpen(true);
     };
@@ -291,7 +291,8 @@ export default function Dashboard() {
             code: project.code || "",
             codeSnippets: project.codeSnippets || [],
             screenshots: [],
-            existingScreenshots: project.screenshots || []
+            existingScreenshots: project.screenshots || [],
+            existingScreenshotPaths: project.screenshotPaths || []
         });
         setIsModalOpen(true);
     };
@@ -304,7 +305,12 @@ export default function Dashboard() {
     };
 
     const handleModalSubmit = async (e) => {
-        e.preventDefault();
+        if (e) e.preventDefault();
+        if (!user) {
+            toast.error("You must be logged in to perform this action.");
+            return;
+        }
+
         setUploading(true);
         const toastId = toast.loading(modalMode === "create" ? "Creating project..." : "Updating project...");
 
@@ -313,47 +319,90 @@ export default function Dashboard() {
             let filePath = modalMode === "edit" ? editingProject.filePath : null;
             let fileName = modalMode === "edit" ? editingProject.fileName : null;
             let screenshotURLs = modalMode === "edit" ? [...modalForm.existingScreenshots] : [];
-            let screenshotPaths = modalMode === "edit" ? (editingProject.screenshotPaths || []) : [];
+            let screenshotPaths = modalMode === "edit" ? [...(modalForm.existingScreenshotPaths || [])] : [];
+            const pathsToCleanup = [];
 
-            // 1. Upload Project File (ZIP)
+            // 1. Identify Removed Screenshots (EDIT MODE ONLY)
+            if (modalMode === "edit") {
+                const originalURLs = editingProject.screenshots || [];
+                const originalPaths = editingProject.screenshotPaths || [];
+                const remainingURLsSet = new Set(modalForm.existingScreenshots || []);
+
+                // Helper to extract path from Firebase Storage URL if path is missing
+                const getPathFromURL = (url) => {
+                    try {
+                        const bucketName = storage.app.options.storageBucket;
+                        const marker = `/b/${bucketName}/o/`;
+                        if (url.includes(marker)) {
+                            let path = url.split(marker)[1].split("?")[0];
+                            return decodeURIComponent(path);
+                        }
+                        return null;
+                    } catch (e) { return null; }
+                };
+
+                // Track which indices we might need to cleanup
+                originalURLs.forEach((url, idx) => {
+                    if (!remainingURLsSet.has(url)) {
+                        // This screenshot was removed. Find its path.
+                        let pathToRemove = originalPaths[idx] || getPathFromURL(url);
+                        if (pathToRemove) {
+                            pathsToCleanup.push(pathToRemove);
+                        }
+                    }
+                });
+
+                if (import.meta.env.DEV) {
+                    debugLog("Original URLs:", originalURLs);
+                    debugLog("Remaining URLs:", Array.from(remainingURLsSet));
+                    debugLog("Identified for physical deletion:", pathsToCleanup);
+                }
+            }
+
+            // 2. Upload Project File (ZIP)
             if (modalForm.file) {
+                // Cleanup OLD ZIP if it exists (EDIT MODE)
+                if (modalMode === "edit" && editingProject.filePath) {
+                    try {
+                        const oldFileRef = ref(storage, editingProject.filePath);
+                        await deleteObject(oldFileRef);
+                        debugLog("Successfully cleaned up OLD ZIP file:", editingProject.filePath);
+                    } catch (cleanupErr) {
+                        // 404 is okay, but log other storage errors
+                        if (cleanupErr.code !== 'storage/object-not-found') {
+                            errorLog("Non-fatal error cleaning up old ZIP:", cleanupErr);
+                        }
+                    }
+                }
+
                 try {
-                    // --- FORENSIC LOGGING START ---
-                    debugLog("Storage Upload Request - UID:", currentUser?.uid);
                     const fullPath = `project-files/${Date.now()}_${modalForm.file.name}`;
-                    debugLog("Requested File Path:", fullPath);
-                    // --- FORENSIC LOGGING END ---
-
+                    const fileRef = ref(storage, fullPath);
                     const snapshot = await uploadBytes(fileRef, modalForm.file);
-                    debugLog("Upload success. Snapshot:", snapshot);
-
-                    debugLog("Fetching download URL...");
                     fileURL = await getDownloadURL(snapshot.ref);
                     filePath = snapshot.ref.fullPath;
                     fileName = modalForm.file.name;
-                    debugLog("File URL obtained:", fileURL);
                 } catch (storageErr) {
-                    errorLog("Storage Operation Failed:", storageErr);
+                    errorLog("ZIP Upload Failed:", storageErr);
                     throw storageErr;
                 }
             }
 
-            // 2. Upload Screenshots (Compressed)
+            // 3. Upload New Screenshots
             if (modalForm.screenshots && modalForm.screenshots.length > 0) {
                 const options = { maxSizeMB: 0.3, maxWidthOrHeight: 1280, useWebWorker: true, fileType: 'image/webp' };
-
                 const newUploads = await Promise.all(modalForm.screenshots.map(async (file) => {
                     try {
                         const compressedFile = await imageCompression(file, options);
                         const cleanName = file.name.split('.')[0] + ".webp";
-                        const ssRef = ref(storage, `project-screenshots/${Date.now()}_${cleanName}`);
+                        // Standardize folder naming
+                        const ssPath = `project-screenshots/${Date.now()}_${cleanName}`;
+                        const ssRef = ref(storage, ssPath);
                         const snapshot = await uploadBytes(ssRef, compressedFile);
                         const url = await getDownloadURL(snapshot.ref);
                         return { url, path: snapshot.ref.fullPath };
                     } catch (err) {
-                        if (import.meta.env.DEV) {
-                            errorLog("Compression/Upload Error:", err);
-                        }
+                        errorLog("Screenshot Upload Error:", err);
                         return null;
                     }
                 }));
@@ -363,20 +412,16 @@ export default function Dashboard() {
                 screenshotPaths = [...screenshotPaths, ...successfulUploads.map(u => u.path)];
             }
 
-            // Public Data (NO fileURL/fileName)
             const projectData = {
                 title: modalForm.title,
                 description: modalForm.description,
                 category: modalForm.category,
                 languages: modalForm.languages,
-                // Legacy / Compatibility
                 language: modalForm.languages[0] || "JavaScript",
-                code: modalForm.codeSnippets[0]?.code || modalForm.code || "",
                 codeSnippets: modalForm.codeSnippets,
-
-                // fileURL,  <-- REMOVED
-                // fileName, <-- REMOVED
-                // filePath, <-- KEPT (Required for secure download)
+                code: modalForm.codeSnippets[0]?.code || "",
+                fileURL,
+                fileName,
                 filePath,
                 screenshots: screenshotURLs,
                 screenshotPaths,
@@ -387,22 +432,40 @@ export default function Dashboard() {
                 projectData.createdAt = serverTimestamp();
                 projectData.views = 0;
                 projectData.downloadCount = 0;
-
                 await addDoc(collection(db, "projects"), projectData);
-
                 toast.success("Project created successfully!", { id: toastId });
             } else {
+                // 4. Physical Storage Cleanup BEFORE Firestore Update
+                if (pathsToCleanup.length > 0) {
+                    toast.loading(`Cleaning up ${pathsToCleanup.length} orphaned files...`, { id: "cleanup-status" });
+                    await Promise.all(pathsToCleanup.map(async (path) => {
+                        if (!path) return;
+                        try {
+                            const cleanPath = path.startsWith('/') ? path.substring(1) : path;
+                            const fileRef = ref(storage, cleanPath);
+                            await deleteObject(fileRef);
+                            debugLog("Successfully deleted storage file:", cleanPath);
+                        } catch (err) {
+                            if (err.code === 'storage/object-not-found') {
+                                debugLog("File already deleted or missing in storage:", path);
+                            } else {
+                                errorLog("Direct Deletion Error:", path, err);
+                                toast.error(`Cleanup failed for: ${path.split('/').pop()}`, { duration: 3000 });
+                            }
+                        }
+                    }));
+                    toast.dismiss("cleanup-status");
+                }
+
                 await updateDoc(doc(db, "projects", editingProject.id), projectData);
                 toast.success("Project updated successfully!", { id: toastId });
             }
 
             setIsModalOpen(false);
-            fetchAdminData(); // Refresh list
+            fetchAdminData();
 
         } catch (error) {
-            if (import.meta.env.DEV) {
-                errorLog("Submit Error:", error);
-            }
+            errorLog("Submit Error:", error);
             toast.error(`Error: ${error.message}`, { id: toastId });
         } finally {
             setUploading(false);

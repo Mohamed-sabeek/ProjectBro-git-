@@ -42,10 +42,13 @@ service firebase.storage {
       // ✅ Only admin can read (needed for getDownloadURL)
       allow read: if isAdmin();
 
-      // ✅ Only admin can upload/delete ZIP files
-      allow write: if isAdmin()
+      // ✅ Only admin can upload ZIP files (with validation)
+      allow create: if isAdmin()
                    && isZip()
                    && request.resource.size < 50 * 1024 * 1024;
+
+      // ✅ Only admin can delete ZIP files (metadata not required for delete)
+      allow delete: if isAdmin();
     }
 
     // =========================
@@ -55,9 +58,11 @@ service firebase.storage {
 
       allow read: if true;
 
-      allow write: if isAdmin()
+      allow create: if isAdmin()
                    && isImage()
                    && request.resource.size < 5 * 1024 * 1024;
+
+      allow delete: if isAdmin();
     }
 
     // =========================
@@ -67,10 +72,13 @@ service firebase.storage {
 
       allow read: if true;
 
-      allow write: if isUserVerified()
+      allow create: if isUserVerified()
                    && request.auth.uid == userId
                    && isImage()
                    && request.resource.size < 2 * 1024 * 1024;
+
+      allow delete: if isUserVerified()
+                   && request.auth.uid == userId;
     }
   }
 }

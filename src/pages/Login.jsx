@@ -121,7 +121,7 @@ export default function Login() {
           Welcome Back
         </h2>
         <p className="text-center text-gray-500 text-sm mb-8">
-          Sign in to your ProjectPro account
+          Sign in to your ProjectBro account
         </p>
 
         {/* 🚀 Google Login Button */}

@@ -198,7 +198,7 @@ export default function Register() {
           Create Account
         </h2>
         <p className="text-center text-gray-500 text-sm mb-8">
-          Join ProjectPro and start building today
+          Join ProjectBro and start building today
         </p>
 
         {/* 🚀 Google Sign Up Button */}
@@ -372,10 +372,10 @@ export default function Register() {
               className="p-6 overflow-y-auto text-gray-300 text-sm space-y-4 leading-relaxed scrollbar-hide"
             >
               <p><strong>Last Updated:</strong> February 2026</p>
-              <p>Welcome to ProjectPro. By creating an account and using our platform, you agree to the following terms and policies.</p>
+              <p>Welcome to ProjectBro. By creating an account and using our platform, you agree to the following terms and policies.</p>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">1. Introduction</h4>
-              <p>ProjectPro is a platform designed to provide practical development projects for learning and educational purposes. By using this platform, you agree to comply with these terms.</p>
+              <p>ProjectBro is a platform designed to provide practical development projects for learning and educational purposes. By using this platform, you agree to comply with these terms.</p>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">2. Data Collection</h4>
               <p>When you create an account, we collect:</p>
@@ -397,7 +397,7 @@ export default function Register() {
               <p className="mt-2">We do not sell your personal data.</p>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">4. Third-Party Services</h4>
-              <p>ProjectPro uses trusted third-party services such as Google Firebase for authentication and secure data storage. These services operate under their own privacy policies.</p>
+              <p>ProjectBro uses trusted third-party services such as Google Firebase for authentication and secure data storage. These services operate under their own privacy policies.</p>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">5. Usage Rights</h4>
               <p>Users may download and use projects available on this platform for:</p>
@@ -431,13 +431,13 @@ export default function Register() {
               </ul>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">10. Limitation of Liability</h4>
-              <p>ProjectPro is provided on an "as-is" basis. We are not responsible for any damages resulting from the misuse of platform content or downloaded projects.</p>
+              <p>ProjectBro is provided on an "as-is" basis. We are not responsible for any damages resulting from the misuse of platform content or downloaded projects.</p>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">11. Changes to This Policy</h4>
               <p>We may update this policy at any time. Continued use of the platform after updates indicates acceptance of the revised terms.</p>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">12. Contact Information</h4>
-              <p>If you have any questions regarding these terms, you may contact us at:</p>
+              <p>If you have any questions regarding these terms, you may contact us at: projectbro.web@gmail.com</p>
             </div>
 
             {/* Footer */}
