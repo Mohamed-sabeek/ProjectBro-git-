@@ -29,31 +29,33 @@ service cloud.firestore {
     ========================== */
     match /users/{userId} {
 
-      // ✅ CREATE
-      // User can create their own doc
-      // Role must NOT be admin
+      // ✅ CREATE (Google or Email)
+      // Must be authenticated
+      // Can only create own document
+      // UID inside data must match auth UID
+      // Cannot assign admin role
       allow create: if isOwner(userId)
+        && request.resource.data.uid == request.auth.uid
         && (
           !('role' in request.resource.data)
           || request.resource.data.role == "user"
         );
 
       // ✅ UPDATE
-      // User can update their own profile
-      // But CANNOT modify role
+      // Can update own profile
+      // Cannot modify role
       allow update: if isOwner(userId)
         && !request.resource.data.diff(resource.data)
              .affectedKeys()
              .hasAny(['role']);
 
-      // ❌ DELETE blocked (admin via Admin SDK only)
+      // ❌ DELETE blocked (Admin SDK only)
       allow delete: if false;
 
-      // ✅ READ
-      // User can read their own document
+      // ✅ READ own document
       allow get: if isOwner(userId) || isAdmin();
 
-      // ❌ LIST (Admins only)
+      // ❌ LIST users blocked for normal users
       allow list: if isAdmin();
 
 
@@ -122,7 +124,7 @@ service cloud.firestore {
       // Public read allowed
       allow read: if true;
 
-      // Only admin (or Admin SDK) can modify
+      // Only admin can modify
       allow write: if isAdmin();
     }
 

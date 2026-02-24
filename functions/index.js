@@ -453,6 +453,7 @@ exports.deleteProject = onCall(
 
 exports.listUnverifiedUsers = onCall(
     {
+        enforceAppCheck: true,
         region: "us-central1"
     },
     async (request) => {
