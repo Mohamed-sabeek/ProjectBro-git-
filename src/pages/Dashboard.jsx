@@ -11,7 +11,7 @@ import { httpsCallable } from "firebase/functions";
 import toast from "react-hot-toast";
 import SkeletonStats from "../components/SkeletonStats";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LineChart, Line, CartesianGrid } from 'recharts';
-import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User } from 'lucide-react';
+import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User, ExternalLink } from 'lucide-react';
 import VerifyEmailScreen from "../components/auth/VerifyEmailScreen";
 import { debugLog, errorLog } from "../utils/logger";
 
@@ -586,17 +586,26 @@ export default function Dashboard() {
                 <section>
                     <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3"><Star className="w-6 h-6 text-yellow-500" /> Your Favorites</h2>
                     {userData.starred.length > 0 ? (
-                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {userData.starred.map(project => (
-                                <div key={project.projectId} onClick={() => navigate(`/project/${project.projectId}`)} className="bg-[#131313] border border-white/5 p-6 rounded-2xl hover:border-purple-500/50 hover:shadow-lg transition cursor-pointer group">
-                                    <h3 className="font-bold text-lg mb-2 group-hover:text-purple-400 transition-colors">{project.title}</h3>
-                                    <p className="text-gray-400 text-sm line-clamp-2">{project.description}</p>
+                        <>
+                            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {userData.starred.slice(0, 3).map(project => (
+                                    <div key={project.projectId} onClick={() => navigate(`/project/${project.projectId}`)} className="bg-[#131313] border border-white/5 p-6 rounded-2xl hover:border-purple-500/50 hover:shadow-lg transition cursor-pointer group">
+                                        <h3 className="font-bold text-lg mb-2 group-hover:text-purple-400 transition-colors">{project.title}</h3>
+                                        <p className="text-gray-400 text-sm line-clamp-2">{project.description}</p>
+                                    </div>
+                                ))}
+                            </div>
+                            {userData.starred.length >= 3 && (
+                                <div className="flex justify-center mt-8">
+                                    <Link to="/favorites" className="px-8 py-2.5 bg-purple-600/10 text-purple-400 border border-purple-500/20 rounded-xl hover:bg-purple-600/20 hover:border-purple-500/40 transition duration-300 text-sm font-bold tracking-wide">
+                                        View All Favorites
+                                    </Link>
                                 </div>
-                            ))}
-                        </div>
+                            )}
+                        </>
                     ) : (
                         <div className="bg-[#131313] border border-white/5 rounded-2xl p-10 text-center">
-                            <p className="text-gray-500">You haven't starred any projects yet.</p>
+                            <p className="text-gray-500">You have no starred projects yet.</p>
                             <button onClick={() => navigate("/")} className="mt-4 text-purple-400 hover:text-purple-300 font-medium">Browse Projects &rarr;</button>
                         </div>
                     )}
@@ -619,11 +628,18 @@ export default function Dashboard() {
 
                 {/* Downloads Section */}
                 <section>
-                    <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3"><Download className="w-6 h-6 text-green-500" /> Download History</h2>
+                    <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-2xl font-bold text-white flex items-center gap-3"><Download className="w-6 h-6 text-green-500" /> Download History</h2>
+                        {userData.downloads.length >= 5 && (
+                            <Link to="/download-history" className="text-sm font-bold text-purple-400 hover:text-purple-300 flex items-center gap-1 transition-colors">
+                                View All History <ExternalLink className="w-3 h-3" />
+                            </Link>
+                        )}
+                    </div>
                     <div className="bg-white/5 rounded-2xl border border-purple-500/20 overflow-hidden backdrop-blur-md">
                         {userData.downloads.length > 0 ? (
                             <div className="divide-y divide-purple-500/20">
-                                {userData.downloads.map((d, i) => (
+                                {userData.downloads.slice(0, 5).map((d, i) => (
                                     <div key={d.id || i} className="p-4 flex justify-between items-center hover:bg-white/5 transition-colors group">
                                         <div>
                                             <h4 className="font-semibold text-green-400">{d.title || "Untitled"}</h4>

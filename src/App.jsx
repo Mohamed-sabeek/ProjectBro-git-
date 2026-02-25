@@ -12,7 +12,8 @@ const Register = lazy(() => import('./pages/Register'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const ProjectDetails = lazy(() => import('./pages/ProjectDetails'));
 const RecentlyViewed = lazy(() => import('./pages/RecentlyViewed'));
-const StarredProjects = lazy(() => import('./pages/StarredProjects'));
+const DownloadHistory = lazy(() => import('./pages/DownloadHistory'));
+const Favorites = lazy(() => import('./pages/Favorites'));
 const About = lazy(() => import('./pages/About'));
 const Privacy = lazy(() => import('./pages/Privacy'));
 const FAQ = lazy(() => import('./pages/FAQ'));
@@ -51,7 +52,16 @@ function App() {
 
           <Route path="/project/:id" element={<ProjectDetails />} />
           <Route path="/recently-viewed" element={<RecentlyViewed />} />
-          <Route path="/starred" element={<StarredProjects />} />
+          <Route path="/download-history" element={
+            <ProtectedRoute>
+              <DownloadHistory />
+            </ProtectedRoute>
+          } />
+          <Route path="/favorites" element={
+            <ProtectedRoute>
+              <Favorites />
+            </ProtectedRoute>
+          } />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
