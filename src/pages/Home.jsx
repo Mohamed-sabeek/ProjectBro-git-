@@ -187,6 +187,21 @@ export default function Home() {
       return matchesSearch && matchesCategory && matchesLanguage;
     })
     .sort((a, b) => {
+      if (searchTerm) {
+        const term = searchTerm.toLowerCase();
+        const getScore = (p) => {
+          const title = p.title.toLowerCase();
+          const desc = (p.description || "").toLowerCase();
+          if (title.startsWith(term)) return 3;
+          if (title.includes(term)) return 2;
+          if (desc.includes(term)) return 1;
+          return 0;
+        };
+        const scoreA = getScore(a);
+        const scoreB = getScore(b);
+        if (scoreA !== scoreB) return scoreB - scoreA;
+      }
+
       if (sortBy === "Newest") return b.createdAt?.toMillis() - a.createdAt?.toMillis();
       if (sortBy === "Most Viewed") return (b.views || 0) - (a.views || 0);
       if (sortBy === "Most Downloaded") return (b.downloadCount || 0) - (a.downloadCount || 0);
@@ -301,10 +316,14 @@ export default function Home() {
           >
             <option value="All" className="bg-[#131313] text-white">All Languages</option>
             <option value="JavaScript" className="bg-[#131313] text-white">JavaScript</option>
+            <option value="TypeScript" className="bg-[#131313] text-white">TypeScript</option>
             <option value="React" className="bg-[#131313] text-white">React</option>
+            <option value="Node.js" className="bg-[#131313] text-white">Node.js</option>
             <option value="Python" className="bg-[#131313] text-white">Python</option>
             <option value="Java" className="bg-[#131313] text-white">Java</option>
             <option value="C++" className="bg-[#131313] text-white">C++</option>
+            <option value="HTML" className="bg-[#131313] text-white">HTML</option>
+            <option value="CSS" className="bg-[#131313] text-white">CSS</option>
             <option value="Other" className="bg-[#131313] text-white">Other</option>
           </select>
 
