@@ -170,11 +170,11 @@ export default function Dashboard() {
                 setDownloadStats(trendData);
 
                 // --- LIFETIME TOTALS FROM GLOBAL STATS DOC ---
-                debugLog(`Fetching global stats document: "stats/global"`);
                 const globalSnap = await getDoc(doc(db, "stats", "global"));
-                const totalDownloads = globalSnap.data()?.totalDownloads || 0;
-                const totalViews = globalSnap.data()?.totalViews || 0;
-                debugLog(`global stats data:`, globalSnap.data());
+                const globalData = globalSnap.data() || {};
+                const totalDownloads = globalData.totalDownloads || 0;
+                const totalViews = globalData.totalViews || 0;
+                debugLog(`Global Stats Read - Total Views: ${totalViews}, Total Downloads: ${totalDownloads}`);
 
                 // Fetch Most Viewed Project separately
                 debugLog(`Fetching most viewed project...`);

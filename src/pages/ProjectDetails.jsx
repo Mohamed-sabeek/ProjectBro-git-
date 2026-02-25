@@ -60,8 +60,15 @@ export default function ProjectDetails() {
 
               const incViewFn = httpsCallable(functions, 'incrementView');
               try {
+                debugLog(`Calling incrementView Cloud Function for projectId: ${id}`);
                 const result = await incViewFn({ projectId: id });
-                debugLog("incrementView success:", result.data);
+                debugLog("incrementView response received:", result.data);
+
+                if (result.data.incremented === false) {
+                  debugLog(`View NOT incremented on server: ${result.data.message || "Already viewed by this user"}`);
+                  return;
+                }
+                debugLog(`View SUCCESSFULLY incremented on server for project: ${id}`);
 
                 // Optimistically update local state if needed (though project state might be enough)
                 setProject(prev => prev ? ({
@@ -75,7 +82,9 @@ export default function ProjectDetails() {
               debugLog("GUEST user - skipping view increment.");
             }
           } else if (role === "admin") {
-            debugLog("ADMIN user - bypassing view increment.");
+            debugLog(`ADMIN user (${user?.email}) - bypassing view increment for ${id}.`);
+          } else if (hasViewed.current) {
+            debugLog(`View already recorded in this session for project: ${id} (hasViewed.current is true).`);
           }
         } else {
           debugLog(`Project document DOES NOT EXIST at path: "projects/${id}"`);

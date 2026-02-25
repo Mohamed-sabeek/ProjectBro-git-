@@ -34,14 +34,16 @@ exports.onProjectDeleted = onDocumentDeleted(
         region: "us-central1",
     },
     async (event) => {
-
         try {
+            const deletedData = event.data?.data();
+            const views = (deletedData && typeof deletedData.views === 'number') ? deletedData.views : 0;
+
             await statsRef.set({
-                totalProjects: FieldValue.increment(-1)
+                totalProjects: FieldValue.increment(-1),
+                totalViews: FieldValue.increment(-views)
             }, { merge: true });
-            // console.log("Stats: Decremented totalProjects");
         } catch (error) {
-            console.error("Error updating project stats:", error);
+            console.error("Error updating project stats on deletion:", error);
         }
     });
 
@@ -330,7 +332,7 @@ exports.incrementView = onCall(
         }
 
         try {
-            await db.runTransaction(async (transaction) => {
+            const result = await db.runTransaction(async (transaction) => {
                 // A. Check if project exists
                 const projectDoc = await transaction.get(projectRef);
                 if (!projectDoc.exists) {
@@ -344,7 +346,6 @@ exports.incrementView = onCall(
                 }
 
                 // C. Writes
-                // SCALE: Do NOT store viewedBy map on project (unbounded growth risk)
                 transaction.update(projectRef, {
                     views: FieldValue.increment(1)
                 });
@@ -364,14 +365,15 @@ exports.incrementView = onCall(
                     date: today
                 }, { merge: true });
 
+                // D. Update Global Stats atomically
+                transaction.set(statsRef, {
+                    totalViews: FieldValue.increment(1)
+                }, { merge: true });
+
+                return { success: true, incremented: true };
             });
 
-            await statsRef.set({
-                totalViews: FieldValue.increment(1)
-            }, { merge: true });
-
-            return { success: true };
-
+            return result;
         } catch (error) {
             console.error("View Transaction failure:", error.message || "Unknown error");
             if (error instanceof HttpsError) {
