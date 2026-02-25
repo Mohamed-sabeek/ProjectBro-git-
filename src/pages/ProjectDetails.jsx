@@ -268,7 +268,7 @@ export default function ProjectDetails() {
   }
 
   return (
-    <div className="min-h-screen py-10 px-4">
+    <main className="min-h-screen py-10 px-4">
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-start mb-6">
           <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 drop-shadow-md">
@@ -463,7 +463,7 @@ export default function ProjectDetails() {
                 <img
                   key={index}
                   src={url}
-                  alt={`Screenshot ${index + 1}`}
+                  alt={`Project screenshot showing ${project.title} interface and features - Screenshot ${index + 1}`}
                   loading="lazy"
                   className="h-48 w-auto rounded-xl border border-white/10 hover:border-purple-500/50 hover:scale-105 transition duration-300 shadow-md cursor-pointer object-cover"
                   onClick={() => setSelectedImage({ url, index })}
@@ -589,12 +589,12 @@ export default function ProjectDetails() {
 
           <img
             src={selectedImage.url}
-            alt="Fullscreen"
+            alt={`Fullscreen project screenshot of ${project.title}`}
             className="max-w-full max-h-[90vh] rounded-lg shadow-2xl border border-purple-500/30"
             onClick={(e) => e.stopPropagation()} // Prevent closing when clicking the image
           />
         </div>
       )}
-    </div>
+    </main>
   );
 }

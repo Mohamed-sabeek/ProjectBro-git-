@@ -3,7 +3,7 @@ import { Shield, Lock, Eye, FileText, AlertTriangle, Mail, MessageCircle, Databa
 
 export default function Privacy() {
     return (
-        <div className="min-h-screen py-10 px-4">
+        <main className="min-h-screen py-10 px-4">
             <div className="max-w-4xl mx-auto space-y-12">
                 {/* SECTION 1 – Hero */}
                 <section className="text-center space-y-6">
@@ -141,6 +141,6 @@ export default function Privacy() {
                     </div>
                 </section>
             </div>
-        </div>
+        </main>
     );
 }

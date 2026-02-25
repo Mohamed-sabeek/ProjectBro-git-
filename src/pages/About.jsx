@@ -3,7 +3,7 @@ import { Rocket, Users, Sparkles, Mail, CheckCircle, Zap, Shield, Download, Fold
 
 export default function About() {
     return (
-        <div className="min-h-screen py-10 px-4">
+        <main className="min-h-screen py-10 px-4">
             <div className="max-w-4xl mx-auto space-y-12">
                 {/* SECTION 1 – Hero */}
                 <section className="text-center space-y-6">
@@ -165,6 +165,6 @@ export default function About() {
                     </div>
                 </section>
             </div>
-        </div>
+        </main>
     );
 }
