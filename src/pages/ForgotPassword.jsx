@@ -37,26 +37,14 @@ export default function ForgotPassword() {
         errorLog("Password Reset Error:", error.code);
       }
 
-      if (error.code === "auth/user-not-found") {
-        // User enumeration fix: act as if it succeeded
+      // User enumeration fix: Treat auth errors as success in UI
+      if (error.code.startsWith("auth/")) {
         toast.success(genericSuccessMsg);
         setTimeout(() => {
           navigate("/login");
         }, 2000);
       } else {
-        switch (error.code) {
-          case "auth/invalid-email":
-            toast.error("The email address is invalid.");
-            break;
-          case "auth/too-many-requests":
-            toast.error("Too many requests. Please try again later.");
-            break;
-          case "auth/network-request-failed":
-            toast.error("Network error. Please check your connection.");
-            break;
-          default:
-            toast.error("An unexpected error occurred. Please try again.");
-        }
+        toast.error("An unexpected error occurred. Please try again.");
       }
     } finally {
       setLoading(false);

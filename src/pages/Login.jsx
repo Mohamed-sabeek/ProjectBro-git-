@@ -92,21 +92,12 @@ export default function Login() {
       if (import.meta.env.DEV) {
         console.error("Login Error:", error.code);
       }
-      switch (error.code) {
-        case 'auth/invalid-credential':
-        case 'auth/user-not-found':
-        case 'auth/wrong-password':
-          toast.error("Invalid email or password.");
-          break;
-        case 'auth/too-many-requests':
-          toast.error("Too many failed attempts. Try again later.");
-          break;
-        case 'auth/network-request-failed':
-          toast.error("Network error. Please check your connection.");
-          break;
-        default:
-          toast.error("Login failed. Please try again.");
-      }
+
+      // Send to Sentry (or other logging)
+      // Sentry.captureException(error); 
+
+      // Generic non-deterministic error message
+      toast.error("Invalid email or password.");
     } finally {
       setLoading(false);
     }

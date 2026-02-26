@@ -19,6 +19,8 @@ const Privacy = lazy(() => import('./pages/Privacy'));
 const FAQ = lazy(() => import('./pages/FAQ'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const MyProjects = lazy(() => import('./pages/MyProjects'));
+const SubmissionsHistory = lazy(() => import('./pages/SubmissionsHistory'));
 
 function App() {
   return (
@@ -62,6 +64,17 @@ function App() {
               <Favorites />
             </ProtectedRoute>
           } />
+          <Route path="/my-projects" element={
+            <ProtectedRoute>
+              <MyProjects />
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/submissions-history" element={
+            <ProtectedRoute adminOnly={true}>
+              <SubmissionsHistory />
+            </ProtectedRoute>
+          } />
+          <Route path="/404" element={<NotFound />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

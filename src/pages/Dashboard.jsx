@@ -44,7 +44,9 @@ export default function Dashboard() {
         code: "",
         codeSnippets: [],
         screenshots: [],
-        existingScreenshots: []
+        existingScreenshots: [],
+        sourceType: "projectbro",
+        authorName: "ProjectBro"
     });
 
     const [uploading, setUploading] = useState(false);
@@ -273,7 +275,9 @@ export default function Dashboard() {
     const openCreateModal = () => {
         setModalMode("create");
         setModalForm({
-            title: "", description: "", category: "Web", language: "JavaScript", languages: ["JavaScript"], file: null, code: "", codeSnippets: [], screenshots: [], existingScreenshots: [], existingScreenshotPaths: []
+            title: "", description: "", category: "Web", language: "JavaScript", languages: ["JavaScript"], file: null, code: "", codeSnippets: [], screenshots: [], existingScreenshots: [], existingScreenshotPaths: [],
+            sourceType: "projectbro",
+            authorName: "ProjectBro"
         });
         setIsModalOpen(true);
     };
@@ -292,7 +296,9 @@ export default function Dashboard() {
             codeSnippets: project.codeSnippets || [],
             screenshots: [],
             existingScreenshots: project.screenshots || [],
-            existingScreenshotPaths: project.screenshotPaths || []
+            existingScreenshotPaths: project.screenshotPaths || [],
+            sourceType: project.sourceType || "projectbro",
+            authorName: project.authorName || "ProjectBro"
         });
         setIsModalOpen(true);
     };
@@ -425,6 +431,8 @@ export default function Dashboard() {
                 filePath,
                 screenshots: screenshotURLs,
                 screenshotPaths,
+                sourceType: modalForm.sourceType,
+                authorName: modalForm.sourceType === "projectbro" ? "ProjectBro" : modalForm.authorName,
                 updatedAt: serverTimestamp(),
             };
 

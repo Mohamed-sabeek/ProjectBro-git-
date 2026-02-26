@@ -128,5 +128,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    /* =========================
+       PROJECT SUBMISSIONS
+    ========================== */
+    match /projectSubmissions/{docId} {
+      // Any logged-in user can submit
+      allow create: if isLoggedIn();
+
+      // Only admin or the document owner can read
+      allow get, list: if isAdmin() || (isLoggedIn() && resource.data.submittedBy == request.auth.uid);
+
+      // Only admin can approve/reject or delete
+      allow update, delete: if isAdmin();
+    }
   }
 }

@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import * as Sentry from "@sentry/react"
 import './index.css'
 import App from './App.jsx'
+import { HelmetProvider } from 'react-helmet-async'
 import { AuthProvider } from "./context/AuthContext";
 
 Sentry.init({
@@ -23,9 +24,11 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Sentry.ErrorBoundary fallback={<div className="text-white text-center p-10"><h2>An error has occurred.</h2><p>Our team has been notified.</p></div>}>
       <BrowserRouter>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <HelmetProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </HelmetProvider>
       </BrowserRouter>
     </Sentry.ErrorBoundary>
   </StrictMode>,

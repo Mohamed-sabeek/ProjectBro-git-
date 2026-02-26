@@ -1,10 +1,12 @@
 
 import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
+import { LogOut, Menu, X, AlertCircle } from "lucide-react";
 import { auth } from "../firebase";
 import { signOut } from "firebase/auth";
 import { useAuth } from "../context/AuthContext";
 import toast from 'react-hot-toast';
+import LogoutModal from "./LogoutModal";
 
 export default function Navbar() {
   const { user, role } = useAuth();
@@ -14,13 +16,13 @@ export default function Navbar() {
   const location = useLocation();
 
   const handleConfirmLogout = async () => {
+    setIsLogoutModalOpen(false);
     await signOut(auth);
     navigate("/");
-    toast.success("You have been logged out successfully.");
-    setIsLogoutModalOpen(false);
+    toast.success("Logged out successfully.");
   };
 
-  const initiateLogout = () => {
+  const handleLogoutClick = () => {
     setIsLogoutModalOpen(true);
   };
 
@@ -33,6 +35,7 @@ export default function Navbar() {
     { name: "About", path: "/about", show: true },
     { name: "Privacy", path: "/privacy", show: true },
     { name: "FAQ", path: "/faq", show: true },
+    { name: "My Projects", path: "/my-projects", show: !!user && role !== "admin" },
     { name: "Dashboard", path: "/dashboard", show: !!user },
   ];
 
@@ -71,7 +74,7 @@ export default function Navbar() {
               <div className="flex items-center space-x-4 ml-6">
                 {user ? (
                   <button
-                    onClick={initiateLogout}
+                    onClick={handleLogoutClick}
                     className="px-5 py-2.5 rounded-full text-sm font-semibold border border-red-500/20 bg-red-500/5 text-red-400 hover:bg-red-500/10 hover:border-red-500/40 transition-all duration-300"
                   >
                     Logout
@@ -155,7 +158,7 @@ export default function Navbar() {
             )}
             {user && (
               <button
-                onClick={() => { initiateLogout(); setIsOpen(false); }}
+                onClick={() => { handleLogoutClick(); setIsOpen(false); }}
                 className="w-full mt-4 px-4 py-3 rounded-xl text-base font-semibold border border-red-500/20 bg-red-500/10 text-red-400"
               >
                 Logout
@@ -166,29 +169,11 @@ export default function Navbar() {
       )}
 
       {/* Logout Confirmation Modal */}
-      {isLogoutModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200" role="dialog" aria-modal="true">
-          <div className="bg-[#1a1033] w-full max-w-sm rounded-[2rem] shadow-2xl border border-white/10 p-8 transform animate-in zoom-in-95 duration-200">
-            <h3 className="text-2xl font-bold text-white mb-3">Logout?</h3>
-            <p className="text-gray-400 mb-8 leading-relaxed">You're about to end your session. Are you sure you want to exit ProjectBro?</p>
-
-            <div className="flex flex-col space-y-3">
-              <button
-                onClick={handleConfirmLogout}
-                className="w-full px-6 py-4 rounded-2xl bg-gradient-to-r from-red-600 to-pink-600 text-white font-bold shadow-lg shadow-red-500/20 hover:scale-[1.02] transition-transform active:scale-95"
-              >
-                Yes, Logout
-              </button>
-              <button
-                onClick={() => setIsLogoutModalOpen(false)}
-                className="w-full px-6 py-4 rounded-2xl bg-white/5 hover:bg-white/10 text-gray-300 font-semibold transition-all"
-              >
-                Go Back
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <LogoutModal
+        isOpen={isLogoutModalOpen}
+        onClose={() => setIsLogoutModalOpen(false)}
+        onConfirm={handleConfirmLogout}
+      />
     </nav>
   );
 }

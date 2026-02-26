@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, HelpCircle, FileText, Download, Shield, User, Mail, Trash2, Lock, AlertTriangle } from 'lucide-react';
+import { ChevronDown, HelpCircle, FileText, Download, Shield, User, Mail, Trash2, Lock, AlertTriangle, Rocket, Clock, CheckCircle, Sparkles } from 'lucide-react';
 
 const faqData = [
     {
@@ -46,6 +46,36 @@ const faqData = [
         question: "Can I delete my account?",
         answer: "Users may request the permanent deletion of their account and associated data at any time. To proceed, please contact our support team via email or our official WhatsApp channels for verification.",
         icon: Trash2
+    },
+    {
+        question: "How do I submit my own project?",
+        answer: "Navigate to the 'My Projects' page from the navbar. Click 'Upload New Project' and provide the required details, including a title, description, tech stack, source code (ZIP), and screenshots. Ensure your project meets our quality standards before submitting.",
+        icon: Rocket
+    },
+    {
+        question: "What happens after I submit a project?",
+        answer: "Your submission will appear as 'Pending' in your dashboard. Our administrators will manually review the code and documentation. Once the initial review is complete, the status will update to 'Approved' or 'Rejected'. Approval confirms the submission has passed initial quality checks.",
+        icon: Clock
+    },
+    {
+        question: "Does approval mean my project is published?",
+        answer: "No. Approval is a confirmation that your resource has cleared the moderation review. Officially publishing a project to the public gallery involves a final technical audit and category placement by our team to maintain platform integrity.",
+        icon: CheckCircle
+    },
+    {
+        question: "Why was my project rejected?",
+        answer: "Projects may be rejected for several reasons: incomplete source code, lack of proper documentation, plagiarism, security concerns (e.g., hardcoded credentials), or low technical quality. If rejected, a specific reason may be provided in your submission history.",
+        icon: AlertTriangle
+    },
+    {
+        question: "Can I resubmit a rejected project?",
+        answer: "Yes. If your project was rejected, we encourage you to address the feedback or fix the identified issues and resubmit. We value high-quality contributions and are happy to review improved versions of your work.",
+        icon: Sparkles
+    },
+    {
+        question: "Who can see my uploaded project files?",
+        answer: "Until a project is officially published, your uploaded ZIP files and screenshots are only accessible to you and authorized platform administrators. We treat submission data with high confidentiality during the moderation process.",
+        icon: Shield
     }
 ];
 

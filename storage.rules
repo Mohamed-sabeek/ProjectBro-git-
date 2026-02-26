@@ -10,13 +10,11 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    // Verified normal users only
     function isUserVerified() {
       return isLoggedIn()
         && request.auth.token.email_verified == true;
     }
 
-    // Admin check (no email verification required)
     function isAdmin() {
       return isLoggedIn()
         && firestore.get(
@@ -31,37 +29,33 @@ service firebase.storage {
     function isZip() {
       return request.resource.contentType.matches('application/zip') ||
              request.resource.contentType.matches('application/x-zip-compressed') ||
-             request.resource.contentType.matches('application/x-rar-compressed');
+             request.resource.contentType.matches('application/x-zip') ||
+             request.resource.contentType.matches('application/zip-compressed') ||
+             request.resource.contentType.matches('application/x-rar-compressed') ||
+             request.resource.contentType.matches('application/x-rar') ||
+             request.resource.contentType.matches('application/x-7z-compressed') ||
+             request.resource.contentType.matches('application/octet-stream');
     }
 
     // =========================
-    // Project Files (ZIPs)
+    // Project Files (Admin Only)
     // =========================
     match /project-files/{fileName} {
-
-      // ✅ Only admin can read (needed for getDownloadURL)
       allow read: if isAdmin();
-
-      // ✅ Only admin can upload ZIP files (with validation)
       allow create: if isAdmin()
                    && isZip()
                    && request.resource.size < 50 * 1024 * 1024;
-
-      // ✅ Only admin can delete ZIP files (metadata not required for delete)
       allow delete: if isAdmin();
     }
 
     // =========================
-    // Project Screenshots
+    // Project Screenshots (Admin Only)
     // =========================
     match /project-screenshots/{fileName} {
-
       allow read: if true;
-
       allow create: if isAdmin()
                    && isImage()
                    && request.resource.size < 5 * 1024 * 1024;
-
       allow delete: if isAdmin();
     }
 
@@ -69,16 +63,43 @@ service firebase.storage {
     // User Avatars
     // =========================
     match /avatars/{userId} {
-
       allow read: if true;
-
       allow create: if isUserVerified()
                    && request.auth.uid == userId
                    && isImage()
                    && request.resource.size < 2 * 1024 * 1024;
-
       allow delete: if isUserVerified()
                    && request.auth.uid == userId;
+    }
+
+    // ==================================================
+    // ✅ Project Submissions (User Upload Section)
+    // ==================================================
+
+    // ZIP Uploads
+    match /projectSubmissions/zips/{uid}/{fileName} {
+
+      allow create: if isLoggedIn()
+                    && request.auth.uid == uid
+                    && isZip()
+                    && request.resource.size < 30 * 1024 * 1024;
+
+      allow read: if (isLoggedIn() && request.auth.uid == uid) || isAdmin();
+
+      allow delete: if isAdmin();
+    }
+
+    // Screenshot Uploads
+    match /projectSubmissions/screenshots/{uid}/{fileName} {
+
+      allow create: if isLoggedIn()
+                    && request.auth.uid == uid
+                    && isImage()
+                    && request.resource.size < 5 * 1024 * 1024;
+
+      allow read: if (isLoggedIn() && request.auth.uid == uid) || isAdmin();
+
+      allow delete: if isAdmin();
     }
   }
 }

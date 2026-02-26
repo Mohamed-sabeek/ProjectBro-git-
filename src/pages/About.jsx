@@ -39,6 +39,32 @@ export default function About() {
                     </p>
                 </section>
 
+                {/* NEW SECTION: Community Submissions & Review Process */}
+                <section className="bg-white/5 backdrop-blur-md rounded-2xl p-8 border border-purple-500/20 hover:border-purple-500/40 transition duration-300 shadow-xl">
+                    <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+                        <Users className="w-8 h-8 text-blue-400" /> Community Submissions & Review Process
+                    </h2>
+                    <div className="space-y-4 text-gray-300 leading-relaxed">
+                        <p>
+                            ProjectBro now allows users to submit their own projects for consideration. We believe in fostering a community of learners who share high-quality academic and technical resources.
+                        </p>
+                        <ul className="space-y-2">
+                            <li className="flex gap-2">
+                                <CheckCircle className="w-5 h-5 text-purple-400 shrink-0" />
+                                <span><strong>Manual Review:</strong> Every community submission undergoes a rigorous manual review by our administrators to ensure it meets our quality and security standards.</span>
+                            </li>
+                            <li className="flex gap-2">
+                                <CheckCircle className="w-5 h-5 text-purple-400 shrink-0" />
+                                <span><strong>Conditional Publication:</strong> Approval of a submission confirms it has passed initial review, but publishing to the public gallery occurs only after a final security audit.</span>
+                            </li>
+                            <li className="flex gap-2">
+                                <CheckCircle className="w-5 h-5 text-purple-400 shrink-0" />
+                                <span><strong>Content Discretion:</strong> We reserve the right to reject or remove any submission that does not align with our originality, documentation, or safety policies.</span>
+                            </li>
+                        </ul>
+                    </div>
+                </section>
+
                 {/* New SECTION: Security & Infrastructure */}
                 <section className="bg-white/5 backdrop-blur-md rounded-2xl p-8 border border-purple-500/20 hover:border-purple-500/40 transition duration-300 shadow-xl">
                     <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
@@ -51,7 +77,7 @@ export default function About() {
                         {[
                             { icon: Lock, title: "Access Control", text: "Role-based permissions ensure only verified users can access downloads." },
                             { icon: Shield, title: "Secure Authentication", text: "Authentication powered by secure cloud-based identity systems." },
-                            { icon: Monitor, title: "Managed Content", text: "All project uploads are strictly controlled and reviewed by administrators." },
+                            { icon: Monitor, title: "Managed Content", text: "Community submissions and admin uploads are manually reviewed before publication." },
                             { icon: Download, title: "Download Tracking", text: "Clear audit logs for every download to prevent abuse and ensure integrity." }
                         ].map((item, index) => (
                             <div key={index} className="bg-white/5 p-4 rounded-xl border border-white/5">
@@ -62,6 +88,11 @@ export default function About() {
                                 <p className="text-gray-400 text-sm">{item.text}</p>
                             </div>
                         ))}
+                    </div>
+                    <div className="mt-6 p-4 bg-white/5 rounded-xl border border-white/5">
+                        <p className="text-gray-400 text-sm italic">
+                            When users submit projects, associated metadata such as name and email are securely stored for moderation and communication purposes.
+                        </p>
                     </div>
                 </section>
 
@@ -116,6 +147,7 @@ export default function About() {
                             { icon: CheckCircle, text: "Verified email delivery" },
                             { icon: Folder, text: "Simple project search" },
                             { icon: Monitor, text: "Admin upload portal" },
+                            { icon: Users, text: "Community project submissions" },
                             { icon: Download, text: "User download history" }
                         ].map((feature, index) => (
                             <div key={index} className="flex items-center gap-3 text-gray-300 p-4 bg-white/5 rounded-xl border border-white/5 hover:bg-white/10 transition">

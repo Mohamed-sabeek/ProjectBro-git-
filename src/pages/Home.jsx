@@ -3,12 +3,15 @@ import { collection, query, orderBy, getDocs, doc, setDoc, deleteDoc, serverTime
 import { db, auth } from "../firebase";
 import { Link } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
+import { useAuth } from "../context/AuthContext";
 import toast from "react-hot-toast";
 import SkeletonCard from "../components/SkeletonCard";
 import CountUp from "../components/CountUp";
 import { Search, FolderOpen, Star, Eye, Download } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 
 export default function Home() {
+  const { role } = useAuth();
   const [projects, setProjects] = useState([]);
   const [user, setUser] = useState(null);
   const [starredProjects, setStarredProjects] = useState(new Set());
@@ -210,6 +213,21 @@ export default function Home() {
 
   return (
     <main className="h-screen overflow-y-scroll scrollbar-hide bg-[#0a0a0a]">
+      <Helmet>
+        <title>ProjectBro – Free Academic Projects with Source Code for Students</title>
+
+        <link
+          rel="canonical"
+          href="https://projectbro.online/"
+          key="canonical-home"
+        />
+
+        <meta
+          property="og:url"
+          content="https://projectbro.online/"
+          key="og-url-home"
+        />
+      </Helmet>
       {/* SaaS Hero Section */}
       <div className="relative overflow-hidden pt-32 pb-20 px-4">
         {/* Background Glow */}
@@ -235,19 +253,37 @@ export default function Home() {
               Browse Projects
             </button>
             {user ? (
-              <Link
-                to="/dashboard"
-                className="bg-white/5 hover:bg-white/10 text-white border border-white/10 font-bold py-4 px-8 rounded-full transition duration-300 backdrop-blur-sm text-lg"
-              >
-                Dashboard
-              </Link>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <Link
+                  to="/dashboard"
+                  className="bg-white/5 hover:bg-white/10 text-white border border-white/10 font-bold py-4 px-8 rounded-full transition duration-300 backdrop-blur-sm text-lg"
+                >
+                  Dashboard
+                </Link>
+                {user && role !== 'admin' && (
+                  <Link
+                    to="/my-projects"
+                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-bold py-4 px-8 rounded-full shadow-lg transition duration-300 transform hover:-translate-y-1 text-lg"
+                  >
+                    Upload Your Project
+                  </Link>
+                )}
+              </div>
             ) : (
-              <Link
-                to="/register"
-                className="bg-white/5 hover:bg-white/10 text-white border border-white/10 font-bold py-4 px-8 rounded-full transition duration-300 backdrop-blur-sm text-lg"
-              >
-                Get Started
-              </Link>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <Link
+                  to="/register"
+                  className="bg-white/5 hover:bg-white/10 text-white border border-white/10 font-bold py-4 px-8 rounded-full transition duration-300 backdrop-blur-sm text-lg"
+                >
+                  Get Started
+                </Link>
+                <Link
+                  to="/login"
+                  className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-bold py-4 px-8 rounded-full shadow-lg transition duration-300 transform hover:-translate-y-1 text-lg"
+                >
+                  Upload Your Project
+                </Link>
+              </div>
             )}
           </div>
 
@@ -389,6 +425,16 @@ export default function Home() {
                 <h2 className="text-xl font-bold text-white group-hover:text-purple-400 transition-colors mb-2 line-clamp-1">
                   {project.title}
                 </h2>
+
+                {/* Attribution Badge */}
+                <div className="mb-4">
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${project.sourceType === "user"
+                    ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                    : "bg-purple-500/10 text-purple-400 border-purple-500/20"
+                    }`}>
+                    By {project.sourceType === "user" ? project.authorName : "ProjectBro"}
+                  </span>
+                </div>
 
                 <p className="text-gray-400 line-clamp-2 text-sm leading-relaxed mb-6 h-10">
                   {project.description}

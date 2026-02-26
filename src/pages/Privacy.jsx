@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Lock, Eye, FileText, AlertTriangle, Mail, MessageCircle, Database, HelpCircle, HardDrive } from 'lucide-react';
+import { Shield, Lock, Eye, FileText, AlertTriangle, Mail, MessageCircle, Database, HelpCircle, HardDrive, Users } from 'lucide-react';
 
 export default function Privacy() {
     return (
@@ -26,6 +26,7 @@ export default function Privacy() {
                             <li><span className="font-semibold text-white">Account Data:</span> We collect your name and email address during registration.</li>
                             <li><span className="font-semibold text-white">Usage Metrics:</span> We track project views and download activity for security and statistics.</li>
                             <li><span className="font-semibold text-white">Authentication:</span> Authentication credentials are securely managed through Google Firebase Authentication services.</li>
+                            <li><span className="font-semibold text-white">Submission Data:</span> When you submit a project, we collect project files (ZIP), screenshots, metadata (title, description, tech stack), and your associated account email for moderation and communication purposes.</li>
                         </ul>
                         <p className="text-gray-400 text-sm italic">
                             Tracking & Cookies: We only use essential technical cookies required for platform functionality and session management. We do not use third-party advertising or tracking cookies.
@@ -49,6 +50,23 @@ export default function Privacy() {
                     </ul>
                 </section>
 
+                {/* NEW SECTION: User-Generated Content & Moderation */}
+                <section className="bg-white/5 backdrop-blur-md rounded-2xl p-8 border border-purple-500/20 hover:border-purple-500/40 transition duration-300 shadow-xl">
+                    <h2 className="text-2xl font-bold text-white mb-4 flex items-center gap-3">
+                        <Users className="w-7 h-7 text-blue-400" /> User-Generated Content & Moderation
+                    </h2>
+                    <p className="text-gray-300 text-lg leading-relaxed mb-4">
+                        To maintain a high-quality academic environment, all user-contributed content is subjected to administrative oversight.
+                    </p>
+                    <ul className="space-y-3 text-gray-300 text-lg leading-relaxed list-disc list-inside">
+                        <li>Users may upload project source code and visual demonstrations (screenshots).</li>
+                        <li>All submissions are manually reviewed for technical accuracy and platform compliance.</li>
+                        <li>Approval confirms a submission has passed review, but does not guarantee public publication.</li>
+                        <li>Rejected submissions may be retained for security auditing and to prevent resubmission of malicious content.</li>
+                        <li>Your account email is never displayed publicly but is accessible to authorized administrators for moderation tracking.</li>
+                    </ul>
+                </section>
+
                 {/* SECTION 4 – Data Retention */}
                 <section className="bg-white/5 backdrop-blur-md rounded-2xl p-8 border border-purple-500/20 hover:border-purple-500/40 transition duration-300 shadow-xl">
                     <h2 className="text-2xl font-bold text-white mb-4 flex items-center gap-3">
@@ -60,6 +78,7 @@ export default function Privacy() {
                     <ul className="space-y-3 text-gray-300 text-lg leading-relaxed list-disc list-inside">
                         <li><span className="font-semibold text-white">Active Accounts:</span> Your personal data is retained as long as your account remains active.</li>
                         <li><span className="font-semibold text-white">Security Logs:</span> System logs are retained temporarily for security auditing and abuse prevention.</li>
+                        <li><span className="font-semibold text-white">Project Submissions:</span> Submitted files and related metadata may be retained for moderation, security, and audit purposes, even if not published.</li>
                         <li><span className="font-semibold text-white">Deletion:</span> All personal records are permanently deleted upon a verified account removal request.</li>
                     </ul>
                 </section>
@@ -89,7 +108,7 @@ export default function Privacy() {
                         <li>The projects provided are intended strictly for educational and reference purposes.</li>
                         <li>ProjectBro is not liable for any misuse, academic plagiarism, or deployment-related risks.</li>
                         <li>Users are responsible for compliance with their institutional academic rules.</li>
-                        <li>We reserve the right to update, modify, or remove any project content at our discretion.</li>
+                        <li>We reserve the right to approve, reject, remove, or modify any user-submitted content at our discretion.</li>
                         <li>We do not guarantee the absolute accuracy or error-free nature of all community-contributed code.</li>
                     </ul>
                 </section>
