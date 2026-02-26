@@ -425,16 +425,6 @@ export default function Home() {
         </div>
       )}
       {loading && projects.length > 0 && <div className="text-center pb-20 text-gray-500 italic">Loading more...</div>}
-
-      {/* SEO About Section */}
-      <section className="max-w-7xl mx-auto px-8 py-16 border-t border-white/5">
-        <h2 className="text-3xl font-bold text-white mb-6">About ProjectBro</h2>
-        <p className="text-gray-400 text-lg leading-relaxed max-w-4xl">
-          ProjectBro is an AI-powered project management platform designed for students, developers, and teams.
-          It helps manage academic projects, organize source code, track progress, and collaborate efficiently.
-        </p>
-      </section>
-
     </main>
   );
 }
