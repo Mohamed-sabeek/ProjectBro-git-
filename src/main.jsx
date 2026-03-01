@@ -19,6 +19,20 @@ Sentry.init({
   replaysOnErrorSampleRate: 1.0,
 });
 
+// --- 📊 Production Monitoring: Global Error Listeners ---
+if (import.meta.env.PROD) {
+  window.addEventListener("unhandledrejection", (event) => {
+    Sentry.captureException(event.reason);
+    console.error("Unhandled Promise Rejection:", event.reason);
+  });
+
+  window.addEventListener("error", (event) => {
+    if (event.error) {
+      Sentry.captureException(event.error);
+    }
+    console.error("Global Error Caught:", event.message);
+  });
+}
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

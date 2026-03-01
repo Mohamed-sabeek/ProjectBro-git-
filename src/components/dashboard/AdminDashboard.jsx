@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LineChart, Line, CartesianGrid } from 'recharts';
-import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User, Shield, Users, ChevronLeft, ChevronRight, Github, Globe, CheckCircle2, XCircle } from 'lucide-react';
+import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User, Shield, Users, ChevronLeft, ChevronRight, Github, Globe, CheckCircle2, XCircle, Image } from 'lucide-react';
 import { httpsCallable } from "firebase/functions";
 import { collection, query, orderBy, limit, getDocs, where, onSnapshot, doc, addDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { functions, db } from "../../firebase";
@@ -30,7 +30,6 @@ export default function AdminDashboard({
     uploading,
     AVAILABLE_LANGUAGES,
     editingProject,
-    updateSnippet,
 }) {
     const navigate = useNavigate();
 
@@ -68,54 +67,15 @@ export default function AdminDashboard({
     // --- Project Submissions State ---
     const [pendingSubmissions, setPendingSubmissions] = useState([]);
     const [submissionsLoading, setSubmissionsLoading] = useState(true);
-    const [processingId, setProcessingId] = useState(null);
-    const [viewerContext, setViewerContext] = useState({ images: [], index: 0, open: false });
-
-    const handleOpenViewer = (images, index) => {
-        setViewerContext({ images, index, open: true });
-    };
-
-    const handleCloseViewer = () => {
-        setViewerContext(prev => ({ ...prev, open: false }));
-    };
-
-    const handleNextImage = (e) => {
-        if (e) e.stopPropagation();
-        setViewerContext(prev => ({
-            ...prev,
-            index: (prev.index + 1) % prev.images.length
-        }));
-    };
-
-    const handlePrevImage = (e) => {
-        if (e) e.stopPropagation();
-        setViewerContext(prev => ({
-            ...prev,
-            index: (prev.index - 1 + prev.images.length) % prev.images.length
-        }));
-    };
-
-    // --- Navigation Keys ---
-    useEffect(() => {
-        const handleKeys = (e) => {
-            if (!viewerContext.open) return;
-
-            if (e.key === "Escape") handleCloseViewer();
-            if (e.key === "ArrowRight") handleNextImage();
-            if (e.key === "ArrowLeft") handlePrevImage();
-        };
-        window.addEventListener("keydown", handleKeys);
-        return () => window.removeEventListener("keydown", handleKeys);
-    }, [viewerContext.open, viewerContext.images.length]);
 
     // --- Body Scroll Lock ---
     useEffect(() => {
-        if (viewerContext.open || isModalOpen || showUnverifiedModal) {
+        if (isModalOpen || showUnverifiedModal) {
             document.body.style.overflow = "hidden";
         } else {
             document.body.style.overflow = "unset";
         }
-    }, [viewerContext.open, isModalOpen, showUnverifiedModal]);
+    }, [isModalOpen, showUnverifiedModal]);
 
     useEffect(() => {
         fetchMostDownloaded();
@@ -142,51 +102,6 @@ export default function AdminDashboard({
 
         return () => unsubscribe();
     }, []);
-
-    const handleApprove = async (submission) => {
-        if (!window.confirm(`Approve "${submission.title}"?`)) return;
-
-        setProcessingId(submission.id);
-        const toastId = toast.loading("Approving submission...");
-
-        try {
-            // Update submission status
-            const submissionRef = doc(db, "projectSubmissions", submission.id);
-            await updateDoc(submissionRef, {
-                status: "approved",
-                approvedAt: serverTimestamp(),
-                updatedAt: serverTimestamp()
-            });
-
-            toast.success("Project approved.", { id: toastId });
-        } catch (error) {
-            console.error("Approval Error:", error);
-            toast.error("Failed to approve project.", { id: toastId });
-        } finally {
-            setProcessingId(null);
-        }
-    };
-
-    const handleReject = async (submission) => {
-        if (!window.confirm(`Reject "${submission.title}"?`)) return;
-
-        setProcessingId(submission.id);
-        const toastId = toast.loading("Rejecting submission...");
-
-        try {
-            const submissionRef = doc(db, "projectSubmissions", submission.id);
-            await updateDoc(submissionRef, {
-                status: "rejected",
-                updatedAt: serverTimestamp()
-            });
-            toast.success("Submission rejected.", { id: toastId });
-        } catch (error) {
-            console.error("Rejection Error:", error);
-            toast.error("Failed to reject submission.", { id: toastId });
-        } finally {
-            setProcessingId(null);
-        }
-    };
 
 
     const handleFetchUnverified = async () => {
@@ -365,19 +280,22 @@ export default function AdminDashboard({
                     ) : pendingSubmissions.length > 0 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {pendingSubmissions.map((sub) => (
-                                <div key={sub.id} className="bg-[#131313] border border-white/5 rounded-2xl overflow-hidden hover:border-purple-500/30 transition-all flex flex-col">
-                                    {sub.screenshotURLs && sub.screenshotURLs.length > 0 && (
+                                <div
+                                    key={sub.id}
+                                    onClick={() => navigate(`/admin/submissions/${sub.id}`)}
+                                    className="bg-[#131313] border border-white/5 rounded-2xl overflow-hidden hover:border-purple-500/30 transition-all flex flex-col cursor-pointer group/card"
+                                >
+                                    {sub.screenshots && sub.screenshots.length > 0 && (
                                         <div className="p-5 border-b border-white/5 bg-black/20">
                                             <div className="flex items-center justify-between mb-3 text-[10px] uppercase tracking-wider font-bold text-gray-500">
                                                 <span>Screenshots</span>
-                                                <span className="text-purple-400">({sub.screenshotURLs.length})</span>
+                                                <span className="text-purple-400">({sub.screenshots.length})</span>
                                             </div>
                                             <div className="grid grid-cols-3 gap-2">
-                                                {sub.screenshotURLs.map((url, idx) => (
+                                                {sub.screenshots.map((url, idx) => (
                                                     <div
                                                         key={idx}
-                                                        onClick={() => handleOpenViewer(sub.screenshotURLs, idx)}
-                                                        className="aspect-video rounded-lg overflow-hidden border border-white/10 cursor-pointer group/ss relative"
+                                                        className="aspect-video rounded-lg overflow-hidden border border-white/10 group/ss relative"
                                                     >
                                                         <img
                                                             src={url}
@@ -421,56 +339,10 @@ export default function AdminDashboard({
                                             {sub.techStack?.length > 4 && <span className="text-[10px] text-gray-500">+{sub.techStack.length - 4} more</span>}
                                         </div>
 
-                                        <div className="mt-auto space-y-3">
-                                            {/* Resource Links (Always show) */}
-                                            <div className="flex flex-wrap gap-2">
-                                                {sub.zipURL && (
-                                                    <a
-                                                        href={sub.zipURL}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 min-w-[80px]"
-                                                    >
-                                                        <Download className="w-3.5 h-3.5" /> ZIP
-                                                    </a>
-                                                )}
-                                                {sub.githubURL && (
-                                                    <a
-                                                        href={sub.githubURL}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white py-2.5 rounded-xl text-[10px] font-bold transition-all flex items-center justify-center gap-2 min-w-[100px]"
-                                                    >
-                                                        <Github className="w-3.5 h-3.5 text-purple-400" /> GitHub
-                                                    </a>
-                                                )}
-                                                {sub.liveURL && (
-                                                    <a
-                                                        href={sub.liveURL}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white py-2.5 rounded-xl text-[10px] font-bold transition-all flex items-center justify-center gap-2 min-w-[110px]"
-                                                    >
-                                                        <Globe className="w-3.5 h-3.5 text-blue-400" /> Live Demo
-                                                    </a>
-                                                )}
-                                            </div>
-
-                                            <div className="flex gap-2">
-                                                <button
-                                                    onClick={() => handleReject(sub)}
-                                                    disabled={processingId === sub.id}
-                                                    className="flex-1 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 py-3 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
-                                                >
-                                                    Reject
-                                                </button>
-                                                <button
-                                                    onClick={() => handleApprove(sub)}
-                                                    disabled={processingId === sub.id}
-                                                    className="flex-1 bg-green-500 hover:bg-green-600 text-white py-3 rounded-xl text-xs font-bold transition-all shadow-lg shadow-green-500/20 disabled:opacity-50"
-                                                >
-                                                    {processingId === sub.id ? "..." : "Approve"}
-                                                </button>
+                                        <div className="mt-auto">
+                                            <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-purple-400 group-hover/card:bg-purple-500/20 transition-all">
+                                                <Clock className="w-4 h-4" />
+                                                <span className="text-xs font-bold">Needs Review</span>
                                             </div>
                                         </div>
                                     </div>
@@ -517,22 +389,53 @@ export default function AdminDashboard({
                                 {filteredProjects.map(project => (
                                     <tr key={project.id} className="hover:bg-white/5 transition-colors">
                                         <td className="px-6 py-4">
-                                            <div className="font-medium text-white">{project.title}</div>
-                                            <div className="text-xs text-gray-500">{project.createdAt?.seconds ? new Date(project.createdAt.seconds * 1000).toLocaleDateString() : "N/A"}</div>
+                                            <div className="flex items-center gap-3">
+                                                <div className="flex flex-col">
+                                                    <div className="font-medium text-white flex items-center gap-2">
+                                                        {project.title}
+                                                        {project.sourceType === "user" && (
+                                                            <span className="text-[8px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-full uppercase font-black tracking-tighter">User</span>
+                                                        )}
+                                                    </div>
+                                                    <div className="text-[10px] text-gray-500 flex items-center gap-2 mt-1">
+                                                        <Clock className="w-3 h-3" />
+                                                        {project.createdAt?.seconds ? new Date(project.createdAt.seconds * 1000).toLocaleDateString() : "N/A"}
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className="bg-purple-500/10 text-purple-300 text-xs px-2 py-1 rounded-md border border-purple-500/20">{project.category}</span>
+                                            <div className="flex flex-col gap-1.5">
+                                                <span className="bg-purple-500/10 text-purple-300 text-[10px] font-bold px-2 py-0.5 rounded-md border border-purple-500/10 w-fit">{project.category}</span>
+                                                <div className="flex gap-2">
+                                                    {project.githubUrl && <Github className="w-3.5 h-3.5 text-gray-400" title="GitHub Linked" />}
+                                                    {project.liveDemoUrl && <Globe className="w-3.5 h-3.5 text-blue-400" title="Live Demo Linked" />}
+                                                </div>
+                                            </div>
                                         </td>
                                         <td className="px-6 py-4 text-sm text-gray-400">
                                             <div className="flex gap-4">
-                                                <span title="Views" className="flex items-center gap-1.5"><Eye className="w-4 h-4 text-blue-400" /> {project.views || 0}</span>
-                                                <span title="Downloads" className="flex items-center gap-1.5"><Download className="w-4 h-4 text-green-400" /> {project.downloadCount || 0}</span>
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] text-gray-500 uppercase font-bold mb-0.5">Views</span>
+                                                    <span className="flex items-center gap-1.5 text-blue-400 font-mono"><Eye className="w-3 h-3" /> {project.views || 0}</span>
+                                                </div>
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] text-gray-500 uppercase font-bold mb-0.5">DPs</span>
+                                                    <span className="flex items-center gap-1.5 text-green-400 font-mono"><Download className="w-3 h-3" /> {project.downloadCount || 0}</span>
+                                                </div>
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 text-right">
-                                            <button onClick={() => navigate(`/project/${project.id}`)} className="text-green-400 hover:text-green-300 mr-4 font-medium transition-colors">View</button>
-                                            <button onClick={() => openEditModal(project)} className="text-blue-400 hover:text-blue-300 mr-4 font-medium transition-colors">Edit</button>
-                                            <button onClick={() => handleDelete(project)} className="text-red-400 hover:text-red-300 font-medium transition-colors">Delete</button>
+                                            <div className="flex items-center justify-end gap-2">
+                                                <button
+                                                    onClick={() => navigate(`/project/${project.id}`)}
+                                                    className="bg-green-500/10 hover:bg-green-500/20 text-green-400 px-3 py-1.5 rounded-lg text-xs font-black transition-all border border-green-500/20"
+                                                >
+                                                    VIEW
+                                                </button>
+                                                <button onClick={() => openEditModal(project)} className="p-2 text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors" title="Edit"><Edit2 className="w-4 h-4" /></button>
+                                                <button onClick={() => handleDelete(project)} className="p-2 text-red-400 hover:bg-red-500/10 rounded-lg transition-colors" title="Delete"><Trash2 className="w-4 h-4" /></button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
@@ -630,13 +533,71 @@ export default function AdminDashboard({
                                         </div>
                                     </div>
 
-                                    <div>
-                                        <label htmlFor="project-description" className="block text-gray-400 mb-2 text-sm font-semibold">Description</label>
-                                        <textarea id="project-description" className="w-full bg-black/30 border border-purple-500/30 rounded-xl p-3 text-white h-24 focus:outline-none focus:border-purple-500 transition-colors" value={modalForm.description} onChange={e => setModalForm({ ...modalForm, description: e.target.value })} required></textarea>
+                                    {/* URL Fields (GitHub Primary) */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-purple-500/5 p-6 rounded-2xl border border-purple-500/10">
+                                        <div className="space-y-2">
+                                            <label htmlFor="github-url" className="block text-gray-400 text-xs font-black uppercase tracking-widest flex justify-between">
+                                                <span>GitHub Repository (Primary) *</span>
+                                                {modalForm.githubUrl && !modalForm.githubUrl.startsWith('https://github.com/') && (
+                                                    <span className="text-red-400 text-[8px] animate-pulse">Use github.com Link</span>
+                                                )}
+                                            </label>
+                                            <div className="relative group/input">
+                                                <Github className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within/input:text-purple-400 transition-colors" />
+                                                <input
+                                                    id="github-url"
+                                                    type="url"
+                                                    placeholder="https://github.com/username/repo"
+                                                    className={`w-full bg-black/40 border ${modalForm.githubUrl && !modalForm.githubUrl.startsWith('https://github.com/') ? 'border-red-500/50' : 'border-white/10 focus:border-purple-500'} rounded-xl py-4 pl-12 pr-4 text-sm text-white focus:outline-none transition-all`}
+                                                    value={modalForm.githubUrl}
+                                                    onChange={e => setModalForm({ ...modalForm, githubUrl: e.target.value.trim() })}
+                                                    required
+                                                />
+                                            </div>
+                                            <p className="text-[9px] text-gray-500 italic font-medium px-1">Source code is the absolute requirement for all projects.</p>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label htmlFor="live-demo-url" className="block text-gray-400 text-xs font-black uppercase tracking-widest">Live Demo URL (Optional)</label>
+                                            <div className="relative group/input">
+                                                <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within/input:text-blue-400 transition-colors" />
+                                                <input
+                                                    id="live-demo-url"
+                                                    type="url"
+                                                    placeholder="https://your-demo.com"
+                                                    className="w-full bg-black/40 border border-white/10 focus:border-blue-500/50 rounded-xl py-4 pl-12 pr-4 text-sm text-white focus:outline-none transition-all"
+                                                    value={modalForm.liveDemoUrl}
+                                                    onChange={e => setModalForm({ ...modalForm, liveDemoUrl: e.target.value.trim() })}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Grid Layout for Title & Category */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="space-y-2">
+                                            <label htmlFor="project-title" className="block text-gray-400 text-xs font-black uppercase tracking-widest">Project Title</label>
+                                            <input id="project-title" type="text" className="w-full bg-black/30 border border-white/10 rounded-xl p-4 text-sm text-white focus:outline-none focus:border-purple-500 transition-all font-bold" value={modalForm.title} onChange={e => setModalForm({ ...modalForm, title: e.target.value })} required />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label htmlFor="project-category" className="block text-gray-400 text-xs font-black uppercase tracking-widest">Category</label>
+                                            <select id="project-category" className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl p-4 text-sm text-white focus:outline-none focus:border-purple-500 transition-all font-bold" value={modalForm.category} onChange={e => setModalForm({ ...modalForm, category: e.target.value })}>
+                                                <option className="bg-[#1a1033]">Web</option>
+                                                <option className="bg-[#1a1033]">AI</option>
+                                                <option className="bg-[#1a1033]">Data Structures</option>
+                                                <option className="bg-[#1a1033]">Mini Project</option>
+                                                <option className="bg-[#1a1033]">Final Year</option>
+                                                <option className="bg-[#1a1033]">Other</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <label htmlFor="project-description" className="block text-gray-400 text-xs font-black uppercase tracking-widest">Full Description</label>
+                                        <textarea id="project-description" className="w-full bg-black/30 border border-white/10 rounded-xl p-4 text-sm text-white h-32 focus:outline-none focus:border-purple-500 transition-all italic leading-relaxed" value={modalForm.description} onChange={e => setModalForm({ ...modalForm, description: e.target.value })} required></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-400 mb-2 text-sm font-semibold">Languages Used</label>
+                                        <label className="block text-gray-400 text-xs font-black uppercase tracking-widest mb-3">Tech Stack</label>
                                         <div className="flex flex-wrap gap-2">
                                             {AVAILABLE_LANGUAGES.map(lang => (
                                                 <button
@@ -647,7 +608,7 @@ export default function AdminDashboard({
                                                         if (current.includes(lang)) setModalForm({ ...modalForm, languages: current.filter(l => l !== lang) });
                                                         else setModalForm({ ...modalForm, languages: [...current, lang] });
                                                     }}
-                                                    className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${(modalForm.languages || []).includes(lang) ? "bg-purple-600 border-purple-500 text-white" : "bg-[#0a0a0a] border-gray-700 text-gray-400 hover:border-gray-500"}`}
+                                                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${(modalForm.languages || []).includes(lang) ? "bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20" : "bg-black/30 border-white/5 text-gray-500 hover:border-white/20 hover:text-gray-300"}`}
                                                 >
                                                     {lang}
                                                 </button>
@@ -655,75 +616,75 @@ export default function AdminDashboard({
                                         </div>
                                     </div>
 
-                                    {/* Code Snippets Manager */}
-                                    <div className="bg-black/20 p-4 rounded-xl border border-white/5">
-                                        <div className="flex justify-between items-center mb-4">
-                                            <label className="text-gray-300 font-semibold">Code Snippets</label>
-                                            <button type="button" onClick={() => setModalForm({ ...modalForm, codeSnippets: [...modalForm.codeSnippets, { title: "", language: "JavaScript", code: "" }] })} className="text-xs bg-purple-600 px-3 py-1.5 rounded-lg hover:bg-purple-500 text-white font-bold transition">
-                                                + Add Snippet
-                                            </button>
-                                        </div>
-                                        {modalForm.codeSnippets.map((snippet, index) => (
-                                            <div key={index} className="mb-4 bg-black/20 p-4 rounded-lg border border-white/5">
-                                                <div className="flex justify-between mb-2">
-                                                    <input type="text" placeholder="Title (e.g., App.js)" className="bg-transparent border-b border-gray-600 focus:border-purple-500 outline-none text-white text-sm w-1/3" value={snippet.title} onChange={(e) => updateSnippet(index, "title", e.target.value)} />
-                                                    <select className="bg-[#0a0a0a] border border-gray-700 rounded text-xs text-white" value={snippet.language} onChange={e => updateSnippet(index, "language", e.target.value)}>
-                                                        {AVAILABLE_LANGUAGES.map(l => <option key={l} value={l} className="bg-[#1a1033] text-white">{l}</option>)}
-                                                    </select>
-                                                    <button type="button" onClick={() => setModalForm({ ...modalForm, codeSnippets: modalForm.codeSnippets.filter((_, i) => i !== index) })} className="text-red-400 text-xs hover:text-red-300">Remove</button>
-                                                </div>
-                                                <textarea placeholder="Paste code here..." className="w-full bg-black/40 text-green-400 font-mono text-xs p-3 rounded-md h-24 focus:outline-none resize-y" value={snippet.code} onChange={(e) => updateSnippet(index, "code", e.target.value)} />
-                                            </div>
-                                        ))}
-                                        {modalForm.codeSnippets.length === 0 && <p className="text-gray-500 text-sm italic text-center py-2">No code snippets added yet.</p>}
-                                    </div>
 
-                                    {/* File Uploads */}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <div>
-                                            <label className="block text-gray-400 mb-2 text-sm font-semibold">Project ZIP File</label>
-                                            <div className="relative border-2 border-dashed border-gray-600 rounded-xl p-6 text-center hover:border-purple-500 transition-colors group cursor-pointer flex flex-col items-center justify-center gap-2">
+
+                                    {/* File Uploads (Offline ZIP) */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                        <div className="space-y-4">
+                                            <label className="block text-gray-400 text-xs font-black uppercase tracking-widest">
+                                                Offline Download (Optional)
+                                            </label>
+                                            <div className="relative border-2 border-dashed border-white/5 rounded-[2rem] p-8 text-center hover:border-purple-500/50 transition-all group cursor-pointer flex flex-col items-center justify-center gap-4 bg-white/[0.02]">
                                                 <input type="file" accept=".zip,.rar,.7z" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={e => setModalForm({ ...modalForm, file: e.target.files[0] })} />
-                                                <div className="text-gray-400 group-hover:text-purple-400">
-                                                    {modalForm.file ? <span className="font-semibold text-green-400 flex items-center gap-2"><FileText className="w-4 h-4" /> {modalForm.file.name}</span> : <>
-                                                        <Upload className="w-8 h-8 text-gray-500 group-hover:text-purple-400 mb-2 transition-colors" />
-                                                        <span className="text-sm text-gray-400 group-hover:text-purple-300">Drag & Drop or Click</span>
-                                                    </>}
-                                                </div>
+                                                {modalForm.file ? (
+                                                    <div className="animate-in zoom-in duration-300 flex flex-col items-center">
+                                                        <CheckCircle2 className="w-10 h-10 text-green-500 mb-2" />
+                                                        <span className="font-bold text-sm text-gray-200">{modalForm.file.name}</span>
+                                                    </div>
+                                                ) : (
+                                                    <>
+                                                        <div className="p-4 bg-purple-500/10 rounded-2xl group-hover:bg-purple-500/20 transition-colors">
+                                                            <Upload className="w-8 h-8 text-purple-400" />
+                                                        </div>
+                                                        <div>
+                                                            <p className="text-sm font-bold text-gray-300">Upload ZIP Portfolio (Max 20MB)</p>
+                                                            <p className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">For offline access</p>
+                                                        </div>
+                                                    </>
+                                                )}
                                             </div>
                                             {(editingProject?.fileName || editingProject?.filePath) && !modalForm.file && (
-                                                <div className="mt-3 flex items-center justify-between p-3 bg-purple-500/10 border border-purple-500/20 rounded-lg transition-all duration-300 ease-in-out">
-                                                    <div className="flex items-center gap-2 overflow-hidden">
-                                                        <FileText className="w-4 h-4 text-purple-400 shrink-0" />
-                                                        <div className="flex flex-col overflow-hidden">
-                                                            <span className="text-[10px] text-gray-500 uppercase font-bold tracking-tighter">Current File</span>
-                                                            <span className="text-xs text-gray-300 truncate font-medium" title={editingProject?.fileName || editingProject?.filePath}>
-                                                                {editingProject?.fileName || editingProject?.filePath?.split('/').pop() || "Project File"}
+                                                <div className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${modalForm.removeExistingFile ? 'bg-red-500/5 border-red-500/20 opacity-60' : 'bg-white/5 border-white/5'}`}>
+                                                    <div className="flex items-center gap-3">
+                                                        <FileText className={`w-5 h-5 ${modalForm.removeExistingFile ? 'text-red-400' : 'text-gray-500'}`} />
+                                                        <div className="flex flex-col">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-[10px] text-gray-600 font-black uppercase tracking-widest">Existing Archive</span>
+                                                                {modalForm.removeExistingFile && (
+                                                                    <span className="text-[8px] bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded-full font-black uppercase">To be deleted</span>
+                                                                )}
+                                                            </div>
+                                                            <span className={`text-xs truncate max-w-[150px] ${modalForm.removeExistingFile ? 'text-red-300 line-through' : 'text-gray-400'}`}>
+                                                                {editingProject?.fileName || "Project.zip"}
                                                             </span>
                                                         </div>
                                                     </div>
-                                                    {editingProject?.fileURL && (
-                                                        <a
-                                                            href={editingProject.fileURL}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="text-[10px] text-purple-400 hover:text-purple-300 font-bold uppercase border border-purple-500/30 px-2 py-1 rounded-md hover:bg-purple-500/10 transition-colors shrink-0"
+                                                    <div className="flex items-center gap-3">
+                                                        <a href={editingProject.fileURL} target="_blank" rel="noopener noreferrer" className="text-[10px] font-black underline text-purple-500 hover:text-purple-400 transition-colors">Preview</a>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setModalForm({ ...modalForm, removeExistingFile: !modalForm.removeExistingFile })}
+                                                            className={`p-2 rounded-lg transition-all ${modalForm.removeExistingFile ? 'bg-red-500/20 text-red-400' : 'text-gray-500 hover:bg-red-500/10 hover:text-red-400'}`}
+                                                            title={modalForm.removeExistingFile ? "Keep existing file" : "Remove existing file"}
                                                         >
-                                                            Download
-                                                        </a>
-                                                    )}
+                                                            <Trash2 className="w-4 h-4" />
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             )}
                                         </div>
-                                        <div>
-                                            <label className="block text-gray-400 mb-2 text-sm font-semibold">Screenshots (Max 3)</label>
-                                            <div className="relative border-2 border-dashed border-gray-600 rounded-xl p-6 text-center hover:border-purple-500 transition-colors group cursor-pointer flex flex-col items-center justify-center gap-2">
+                                        <div className="space-y-4">
+                                            <label className="block text-gray-400 text-xs font-black uppercase tracking-widest">Visual Showcase (Max 5)</label>
+                                            <div className="relative border-2 border-dashed border-white/5 rounded-[2rem] p-8 text-center hover:border-blue-500/50 transition-all group cursor-pointer flex flex-col items-center justify-center gap-4 bg-white/[0.02]">
                                                 <input type="file" multiple accept="image/*" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={e => setModalForm(prev => ({ ...prev, screenshots: [...prev.screenshots, ...Array.from(e.target.files)] }))} />
-                                                <div className="text-gray-400 group-hover:text-purple-400">
-                                                    {modalForm.screenshots.length > 0 ? <span className="font-semibold text-green-400 flex items-center gap-2"><FileText className="w-4 h-4" /> {modalForm.screenshots.length} files new</span> : <>
-                                                        <Upload className="w-8 h-8 text-gray-500 group-hover:text-purple-400 mb-2 transition-colors" />
-                                                        <span className="text-sm text-gray-400 group-hover:text-purple-300">Upload Screenshots</span>
-                                                    </>}
+                                                <div className="p-4 bg-blue-500/10 rounded-2xl group-hover:bg-blue-500/20 transition-colors">
+                                                    <Plus className="w-8 h-8 text-blue-400" />
+                                                </div>
+                                                <div>
+                                                    <p className="text-sm font-bold text-gray-300">
+                                                        {modalForm.screenshots.length > 0 ? `${modalForm.screenshots.length} Images Selected` : "Drop Screenshots (Max 2MB/ea)"}
+                                                    </p>
+                                                    <p className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">High quality previews</p>
                                                 </div>
                                             </div>
                                         </div>
@@ -822,59 +783,6 @@ export default function AdminDashboard({
                                 >
                                     Close
                                 </button>
-                            </div>
-                        </div>
-                    </div>
-                )
-            }
-            {/* Image Viewer Lightbox */}
-            {
-                viewerContext.open && (
-                    <div
-                        className="fixed inset-0 z-[110] flex items-center justify-center bg-black/95 backdrop-blur-md transition-all duration-300 animate-in fade-in"
-                        onClick={handleCloseViewer}
-                    >
-                        <button
-                            onClick={handleCloseViewer}
-                            className="absolute top-6 right-6 p-3 bg-white/5 hover:bg-white/10 rounded-full transition-colors group z-[120]"
-                        >
-                            <X className="w-8 h-8 text-gray-400 group-hover:text-white" />
-                        </button>
-
-                        {/* Navigation Buttons */}
-                        {viewerContext.images.length > 1 && (
-                            <>
-                                <button
-                                    onClick={handlePrevImage}
-                                    className="absolute left-6 top-1/2 -translate-y-1/2 p-4 bg-white/5 hover:bg-white/10 rounded-full transition-all group z-[120]"
-                                >
-                                    <ChevronLeft className="w-8 h-8 text-gray-400 group-hover:text-white group-hover:scale-110" />
-                                </button>
-                                <button
-                                    onClick={handleNextImage}
-                                    className="absolute right-6 top-1/2 -translate-y-1/2 p-4 bg-white/5 hover:bg-white/10 rounded-full transition-all group z-[120]"
-                                >
-                                    <ChevronRight className="w-8 h-8 text-gray-400 group-hover:text-white group-hover:scale-110" />
-                                </button>
-                            </>
-                        )}
-
-                        <div className="max-w-[90vw] max-h-[90vh] relative p-4 group" onClick={(e) => e.stopPropagation()}>
-                            <div className="relative">
-                                <img
-                                    src={viewerContext.images[viewerContext.index]}
-                                    alt="Screenshot Full"
-                                    className="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl border border-white/10 transition-all duration-300"
-                                />
-                                {/* Counter */}
-                                <div className="absolute -bottom-10 left-0 right-0 text-center">
-                                    <span className="bg-black/50 text-white px-4 py-1.5 rounded-full text-xs font-bold border border-white/10 backdrop-blur-sm">
-                                        {viewerContext.index + 1} / {viewerContext.images.length}
-                                    </span>
-                                </div>
-                            </div>
-                            <div className="absolute -bottom-20 left-0 right-0 text-center text-gray-400 text-[10px] font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                                Use Arrow Keys to navigate • ESC to close
                             </div>
                         </div>
                     </div>

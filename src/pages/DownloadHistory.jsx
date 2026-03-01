@@ -70,8 +70,8 @@ export default function DownloadHistory() {
         <div className="min-h-screen p-8 bg-[#0a0a0a]">
             {/* Header */}
             <div className="max-w-7xl mx-auto mb-10">
-                <Link to="/dashboard" className="text-gray-400 hover:text-white transition-colors flex items-center gap-2 mb-6 w-fit">
-                    <ArrowLeft className="w-4 h-4" /> Back to Dashboard
+                <Link to="/dashboard" className="text-gray-400 hover:text-purple-500 transition-colors flex items-center gap-2 mb-6 w-fit group">
+                    <ArrowLeft className="w-4 h-4 group-hover:text-purple-500" /> <span className="group-hover:text-purple-500">Back to Dashboard</span>
                 </Link>
                 <div className="flex items-center justify-between border-b border-white/5 pb-6">
                     <div>
@@ -93,18 +93,16 @@ export default function DownloadHistory() {
                             {downloads.map((d, i) => (
                                 <div key={d.id || i} className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center hover:bg-white/5 transition-all group gap-4">
                                     <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-3 mb-1">
-                                            <h4 className="font-bold text-lg text-white truncate">{d.title || "Untitled Project"}</h4>
-                                            <span className="text-[10px] uppercase tracking-widest font-bold px-2 py-0.5 bg-green-500/10 text-green-400 rounded border border-green-500/20">
-                                                Downloaded
+                                        <h4 className="font-bold text-lg text-white truncate mb-2">{d.title || "Untitled Project"}</h4>
+                                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                                            <span className="flex items-center gap-1 text-[10px] uppercase tracking-widest font-bold px-2 py-1 bg-green-500/10 text-green-400 rounded-md border border-green-500/20">
+                                                <Download className="w-3 h-3" /> Downloaded
                                             </span>
-                                        </div>
-                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-gray-500 text-xs">
-                                            <span className="flex items-center gap-1.5 font-medium">
-                                                Date: <span className="text-gray-400">{d.lastDownloadedAt?.toDate ? d.lastDownloadedAt.toDate().toLocaleDateString() : (d.downloadedAt?.toDate ? d.downloadedAt.toDate().toLocaleDateString() : "Just now")}</span>
+                                            <span className="flex items-center gap-1.5 text-gray-500 font-medium bg-white/5 border border-white/5 px-2.5 py-1 rounded-md">
+                                                Date: <span className="text-gray-300 font-bold">{d.lastDownloadedAt?.toDate ? d.lastDownloadedAt.toDate().toLocaleDateString() : (d.downloadedAt?.toDate ? d.downloadedAt.toDate().toLocaleDateString() : "Just now")}</span>
                                             </span>
-                                            <span className="flex items-center gap-1.5 font-medium">
-                                                Times: <span className="text-gray-400">{d.downloadCount || 1}</span>
+                                            <span className="flex items-center gap-1.5 text-gray-500 font-medium bg-white/5 border border-white/5 px-2.5 py-1 rounded-md">
+                                                Times: <span className="text-gray-300 font-bold">{d.downloadCount || 1}</span>
                                             </span>
                                         </div>
                                     </div>

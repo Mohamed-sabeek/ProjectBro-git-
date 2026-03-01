@@ -2,104 +2,45 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // =========================
-    // Helper Functions
-    // =========================
-
     function isLoggedIn() {
       return request.auth != null;
     }
 
-    function isUserVerified() {
-      return isLoggedIn()
-        && request.auth.token.email_verified == true;
-    }
-
     function isAdmin() {
-      return isLoggedIn()
-        && firestore.get(
+      return isLoggedIn() &&
+        exists(/databases/(default)/documents/users/$(request.auth.uid)) &&
+        firestore.get(
           /databases/(default)/documents/users/$(request.auth.uid)
         ).data.role == "admin";
     }
 
-    function isImage() {
-      return request.resource.contentType.matches('image/.*');
-    }
+    match /project-files/{submissionId}/{allPaths=**} {
+      // Allow read for auth users (required by SDK for metadata checks during upload)
+      allow read: if isLoggedIn();
 
-    function isZip() {
-      return request.resource.contentType.matches('application/zip') ||
-             request.resource.contentType.matches('application/x-zip-compressed') ||
-             request.resource.contentType.matches('application/x-zip') ||
-             request.resource.contentType.matches('application/zip-compressed') ||
-             request.resource.contentType.matches('application/x-rar-compressed') ||
-             request.resource.contentType.matches('application/x-rar') ||
-             request.resource.contentType.matches('application/x-7z-compressed') ||
-             request.resource.contentType.matches('application/octet-stream');
-    }
+      allow write: if isLoggedIn()
+                   && request.resource.size < 20 * 1024 * 1024;
 
-    // =========================
-    // Project Files (Admin Only)
-    // =========================
-    match /project-files/{fileName} {
-      allow read: if isAdmin();
-      allow create: if isAdmin()
-                   && isZip()
-                   && request.resource.size < 50 * 1024 * 1024;
       allow delete: if isAdmin();
     }
 
-    // =========================
-    // Project Screenshots (Admin Only)
-    // =========================
-    match /project-screenshots/{fileName} {
+    match /project-screenshots/{submissionId}/{allPaths=**} {
       allow read: if true;
-      allow create: if isAdmin()
-                   && isImage()
-                   && request.resource.size < 5 * 1024 * 1024;
+
+      allow write: if isLoggedIn()
+                   && request.resource.size < 2 * 1024 * 1024;
+
       allow delete: if isAdmin();
     }
 
-    // =========================
-    // User Avatars
-    // =========================
     match /avatars/{userId} {
       allow read: if true;
-      allow create: if isUserVerified()
-                   && request.auth.uid == userId
-                   && isImage()
-                   && request.resource.size < 2 * 1024 * 1024;
-      allow delete: if isUserVerified()
-                   && request.auth.uid == userId;
+      allow write: if isLoggedIn() && request.auth.uid == userId;
+      allow delete: if request.auth.uid == userId || isAdmin();
     }
 
-    // ==================================================
-    // ✅ Project Submissions (User Upload Section)
-    // ==================================================
-
-    // ZIP Uploads
-    match /projectSubmissions/zips/{uid}/{fileName} {
-
-      allow create: if isLoggedIn()
-                    && request.auth.uid == uid
-                    && isZip()
-                    && request.resource.size < 30 * 1024 * 1024;
-
-      allow read: if (isLoggedIn() && request.auth.uid == uid) || isAdmin();
-
-      allow delete: if isAdmin();
-    }
-
-    // Screenshot Uploads
-    match /projectSubmissions/screenshots/{uid}/{fileName} {
-
-      allow create: if isLoggedIn()
-                    && request.auth.uid == uid
-                    && isImage()
-                    && request.resource.size < 5 * 1024 * 1024;
-
-      allow read: if (isLoggedIn() && request.auth.uid == uid) || isAdmin();
-
-      allow delete: if isAdmin();
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }

@@ -63,8 +63,8 @@ export default function Home() {
         });
       }
 
-      // 2. Live User Count Override (Admins Only)
-      // If the user is logged in (likely the admin), attempt to refresh with live data.
+      // 2. Live User Count Override (Admins Only) - Removed to avoid 403 Errors
+      /*
       if (auth.currentUser) {
         try {
           const usersQuery = query(
@@ -79,6 +79,7 @@ export default function Home() {
           // Silent catch: Users with no permissions will just see the document value.
         }
       }
+      */
     } catch (error) {
       if (import.meta.env.DEV) {
         console.error("Error fetching global stats:", error);
@@ -262,7 +263,7 @@ export default function Home() {
                 </Link>
                 {user && role !== 'admin' && (
                   <Link
-                    to="/my-projects"
+                    to="/upload"
                     className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-bold py-4 px-8 rounded-full shadow-lg transition duration-300 transform hover:-translate-y-1 text-lg"
                   >
                     Upload Your Project

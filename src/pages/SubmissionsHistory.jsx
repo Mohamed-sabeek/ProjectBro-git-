@@ -22,10 +22,23 @@ import toast from "react-hot-toast";
 export default function SubmissionsHistory() {
     const navigate = useNavigate();
     const [submissions, setSubmissions] = useState([]);
-    const [activeTab, setActiveTab] = useState("approved"); // Default to approved for history
+    const [activeTab, setActiveTab] = useState("pending"); // Default to pending for history
     const [loading, setLoading] = useState(true);
-    const [processingId, setProcessingId] = useState(null);
     const [viewerContext, setViewerContext] = useState({ images: [], index: 0, open: false });
+
+    // --- Helper: Format Date & Time ---
+    const formatDate = (timestamp) => {
+        if (!timestamp || !timestamp.toDate) return "Processing...";
+        const date = timestamp.toDate();
+        return date.toLocaleString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true
+        }).replace(',', '');
+    };
 
     // --- Screenshot Viewer Handlers ---
     const handleOpenViewer = (images, index) => {
@@ -96,40 +109,6 @@ export default function SubmissionsHistory() {
         return () => unsubscribe();
     }, []);
 
-    const handleApprove = async (submission) => {
-        if (!window.confirm(`Approve "${submission.title}"?`)) return;
-        setProcessingId(submission.id);
-        const toastId = toast.loading("Approving...");
-        try {
-            await updateDoc(doc(db, "projectSubmissions", submission.id), {
-                status: "approved",
-                approvedAt: serverTimestamp(),
-                updatedAt: serverTimestamp()
-            });
-            toast.success("Approved.", { id: toastId });
-        } catch (error) {
-            toast.error("Failed to approve.", { id: toastId });
-        } finally {
-            setProcessingId(null);
-        }
-    };
-
-    const handleReject = async (submission) => {
-        if (!window.confirm(`Reject "${submission.title}"?`)) return;
-        setProcessingId(submission.id);
-        const toastId = toast.loading("Rejecting...");
-        try {
-            await updateDoc(doc(db, "projectSubmissions", submission.id), {
-                status: "rejected",
-                updatedAt: serverTimestamp()
-            });
-            toast.success("Rejected.", { id: toastId });
-        } catch (error) {
-            toast.error("Failed to reject.", { id: toastId });
-        } finally {
-            setProcessingId(null);
-        }
-    };
 
     // Derived Data
     const counts = {
@@ -195,18 +174,25 @@ export default function SubmissionsHistory() {
                 ) : filteredSubmissions.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {filteredSubmissions.map((sub) => (
-                            <div key={sub.id} className="bg-[#131313] border border-white/5 rounded-2xl overflow-hidden hover:border-purple-500/30 transition-all flex flex-col">
-                                {sub.screenshotURLs && sub.screenshotURLs.length > 0 && (
+                            <div
+                                key={sub.id}
+                                onClick={() => navigate(`/admin/submissions/${sub.id}`)}
+                                className="bg-[#131313] border border-white/5 rounded-2xl overflow-hidden hover:border-purple-500/30 transition-all flex flex-col cursor-pointer group/card"
+                            >
+                                {sub.screenshots && sub.screenshots.length > 0 && (
                                     <div className="p-5 border-b border-white/5 bg-black/20">
                                         <div className="flex items-center justify-between mb-3 text-[10px] uppercase tracking-wider font-bold text-gray-500">
                                             <span>Screenshots</span>
-                                            <span className="text-purple-400">({sub.screenshotURLs.length})</span>
+                                            <span className="text-purple-400">({sub.screenshots.length})</span>
                                         </div>
                                         <div className="grid grid-cols-3 gap-2">
-                                            {sub.screenshotURLs.map((url, idx) => (
+                                            {sub.screenshots.map((url, idx) => (
                                                 <div
                                                     key={idx}
-                                                    onClick={() => handleOpenViewer(sub.screenshotURLs, idx)}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleOpenViewer(sub.screenshots, idx);
+                                                    }}
                                                     className="aspect-video rounded-lg overflow-hidden border border-white/10 cursor-pointer group/ss relative"
                                                 >
                                                     <img
@@ -223,101 +209,76 @@ export default function SubmissionsHistory() {
                                     </div>
                                 )}
                                 <div className="p-5 flex-1 flex flex-col">
-                                    <div className="flex justify-between items-start mb-3">
-                                        <h3 className="font-bold text-lg text-white truncate pr-2" title={sub.title}>{sub.title}</h3>
-                                        <span className="text-[10px] text-gray-500 font-mono whitespace-nowrap">
-                                            {sub.createdAt?.seconds ? new Date(sub.createdAt.seconds * 1000).toLocaleDateString() : "N/A"}
+                                    <div className="mb-4">
+                                        <h3 className="font-bold text-xl text-white mb-1 group-hover:text-purple-400 transition-colors" title={sub.title}>
+                                            {sub.title}
+                                        </h3>
+                                        <div className="flex items-center gap-2 text-[11px] text-gray-500 font-medium">
+                                            <Clock className="w-3 h-3" />
+                                            {formatDate(sub.createdAt)}
+                                        </div>
+                                    </div>
+
+                                    {/* Author Info */}
+                                    <div className="flex items-center gap-3 mb-4 bg-white/5 p-3 rounded-xl border border-white/5">
+                                        <div className="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center shrink-0">
+                                            <User className="w-5 h-5 text-purple-400" />
+                                        </div>
+                                        <div className="flex flex-col min-w-0">
+                                            <span className="text-sm text-gray-200 font-bold truncate">{sub.submittedByName || "Unknown Author"}</span>
+                                            <span className="text-[11px] text-gray-500 truncate">{sub.submittedByEmail || "No email provided"}</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Academic & Category */}
+                                    <div className="flex flex-wrap gap-2 mb-4">
+                                        <span className="text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 bg-blue-500/10 text-blue-400 border border-blue-500/10 rounded-md">
+                                            {sub.academicLevel || "N/A"}
+                                        </span>
+                                        <span className="text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 bg-pink-500/10 text-pink-400 border border-pink-500/10 rounded-md">
+                                            {sub.category || "General"}
                                         </span>
                                     </div>
 
-                                    <div className="flex items-start gap-2 mb-4">
-                                        <div className="w-6 h-6 rounded-full bg-purple-500/20 flex items-center justify-center mt-0.5 shrink-0">
-                                            <User className="w-3 h-3 text-purple-400" />
-                                        </div>
-                                        <div className="flex flex-col min-w-0">
-                                            <span className="text-sm text-gray-400 font-bold truncate">{sub.submittedByName || "Unknown"}</span>
-                                            {sub.submittedByEmail && (
-                                                <span className="text-[10px] text-gray-500 truncate">{sub.submittedByEmail}</span>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-wrap gap-1.5 mb-6">
-                                        {sub.techStack?.slice(0, 4).map((tech, i) => (
-                                            <span key={i} className="text-[10px] bg-white/5 text-gray-400 px-2 py-0.5 rounded-md border border-white/5">
-                                                {tech}
-                                            </span>
-                                        ))}
-                                    </div>
-
-                                    <div className="mt-auto space-y-3">
-                                        {/* Resource Links */}
-                                        <div className="flex flex-wrap gap-2">
-                                            {sub.zipURL && (
-                                                <a
-                                                    href={sub.zipURL}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2"
-                                                >
-                                                    <Download className="w-3.5 h-3.5" /> ZIP
-                                                </a>
-                                            )}
-                                            {sub.githubURL && (
-                                                <a
-                                                    href={sub.githubURL}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white py-2.5 rounded-xl text-[10px] font-bold transition-all flex items-center justify-center gap-2"
-                                                >
-                                                    <Github className="w-3.5 h-3.5 text-purple-400" /> GitHub
-                                                </a>
-                                            )}
-                                            {sub.liveURL && (
-                                                <a
-                                                    href={sub.liveURL}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white py-2.5 rounded-xl text-[10px] font-bold transition-all flex items-center justify-center gap-2"
-                                                >
-                                                    <Globe className="w-3.5 h-3.5 text-blue-400" /> Live
-                                                </a>
-                                            )}
-                                        </div>
-
-                                        {/* Status Actions/Labels */}
-                                        {sub.status === 'pending' ? (
-                                            <div className="flex gap-2">
-                                                <button
-                                                    onClick={() => handleReject(sub)}
-                                                    disabled={processingId === sub.id}
-                                                    className="flex-1 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 py-3 rounded-xl text-xs font-bold transition-all"
-                                                >
-                                                    Reject
-                                                </button>
-                                                <button
-                                                    onClick={() => handleApprove(sub)}
-                                                    disabled={processingId === sub.id}
-                                                    className="flex-1 bg-green-500 hover:bg-green-600 text-white py-3 rounded-xl text-xs font-bold transition-all shadow-lg shadow-green-500/20"
-                                                >
-                                                    Approve
-                                                </button>
-                                            </div>
-                                        ) : sub.status === 'approved' ? (
-                                            <div className="bg-green-500/10 border border-green-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-green-400">
-                                                <CheckCircle2 className="w-4 h-4" />
-                                                <span className="text-xs font-bold">
-                                                    Approved on {sub.approvedAt?.seconds ? new Date(sub.approvedAt.seconds * 1000).toLocaleDateString() : 'Recently'}
+                                    {/* Tech Stack */}
+                                    <div className="flex flex-wrap gap-1.5 mb-4">
+                                        {sub.techStack && sub.techStack.length > 0 ? (
+                                            sub.techStack.map((tech, i) => (
+                                                <span key={i} className="text-[10px] bg-purple-500/5 text-purple-300/70 px-2 py-0.5 rounded-md border border-purple-500/10">
+                                                    {tech}
                                                 </span>
-                                            </div>
+                                            ))
                                         ) : (
-                                            <div className="bg-red-500/10 border border-red-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-red-400">
-                                                <XCircle className="w-4 h-4" />
-                                                <span className="text-xs font-bold">Rejected</span>
-                                            </div>
+                                            <span className="text-[10px] text-gray-600 italic">No tech stack specified</span>
                                         )}
                                     </div>
+
+                                    {/* Description Preview */}
+                                    <div className="mb-6">
+                                        <p className="text-sm text-gray-400 leading-relaxed line-clamp-3 italic">
+                                            {sub.description || "No description provided."}
+                                        </p>
+                                    </div>
+
                                 </div>
+
+                                {/* Status Labels */}
+                                {sub.status === 'approved' ? (
+                                    <div className="bg-green-500/10 border border-green-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-green-400">
+                                        <CheckCircle2 className="w-4 h-4" />
+                                        <span className="text-xs font-bold">Approved</span>
+                                    </div>
+                                ) : sub.status === 'rejected' ? (
+                                    <div className="bg-red-500/10 border border-red-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-red-400">
+                                        <XCircle className="w-4 h-4" />
+                                        <span className="text-xs font-bold">Rejected</span>
+                                    </div>
+                                ) : (
+                                    <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-purple-400">
+                                        <Clock className="w-4 h-4" />
+                                        <span className="text-xs font-bold">Review Required</span>
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>

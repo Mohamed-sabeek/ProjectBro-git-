@@ -1,6 +1,6 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
-import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, updateDoc, increment, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, updateDoc, increment, deleteDoc, arrayUnion, arrayRemove } from "firebase/firestore";
 import { sendEmailVerification } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { db, auth, functions } from "../firebase";
@@ -10,6 +10,26 @@ import toast from "react-hot-toast";
 import { logEvent } from "firebase/analytics";
 import { analytics } from "../firebase";
 import { Helmet } from "react-helmet-async";
+import {
+  Github,
+  Globe,
+  ExternalLink,
+  Download,
+  Eye,
+  Star,
+  Clock,
+  User,
+  Code,
+  Terminal,
+  Info,
+  CheckCircle2,
+  AlertCircle,
+  ChevronRight,
+  Search,
+  FileText,
+  Copy,
+  Lock
+} from "lucide-react";
 
 export default function ProjectDetails() {
   const { id } = useParams();
@@ -21,7 +41,7 @@ export default function ProjectDetails() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
-  const [activeSnippetIndex, setActiveSnippetIndex] = useState(0);
+
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
   const [activeMethod, setActiveMethod] = useState(1);
@@ -109,10 +129,30 @@ export default function ProjectDetails() {
     const handleUserStats = async () => {
       if (user && id) {
         try {
-          await setDoc(doc(db, "users", user.uid, "recentlyViewed", id), {
-            projectId: id,
-            viewedAt: serverTimestamp()
-          });
+          // Update recently viewed with stacking logic
+          const userRef = doc(db, "users", user.uid);
+          const userSnap = await getDoc(userRef);
+
+          if (userSnap.exists()) {
+            const userData = userSnap.data();
+            let currentViewed = userData.recentlyViewed || [];
+
+            // Remove if already exists to move to top
+            currentViewed = currentViewed.filter(projectId => projectId !== id);
+
+            // Add to beginning
+            currentViewed.unshift(id);
+
+            // Limit to 3
+            if (currentViewed.length > 3) {
+              currentViewed = currentViewed.slice(0, 3);
+            }
+
+            await updateDoc(userRef, {
+              recentlyViewed: currentViewed,
+              lastActive: serverTimestamp()
+            });
+          }
 
           const starRef = doc(db, "users", user.uid, "starred", id);
           const starSnap = await getDoc(starRef);
@@ -130,11 +170,20 @@ export default function ProjectDetails() {
 
 
 
-  const handleCopy = () => {
-    const codeToCopy = project.codeSnippets?.[activeSnippetIndex]?.code || project.code;
-    navigator.clipboard.writeText(codeToCopy);
-    toast.success("Code copied to clipboard! 🚀");
+  const getRepoName = (url) => {
+    if (!url) return null;
+    try {
+      const parts = url.replace(/\/$/, "").split("/");
+      if (parts.length >= 2) {
+        return `${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
   };
+
+
 
   const handleDownloadProject = async () => {
     if (!user) {
@@ -305,199 +354,116 @@ export default function ProjectDetails() {
       ) : (
         <main className="min-h-screen py-10 px-4">
           <div className="max-w-4xl mx-auto">
-            <div className="flex justify-between items-start mb-6">
-              <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 drop-shadow-md">
-                {project.title}
-              </h1>
-
-              {user && (
-                <button
-                  onClick={toggleStar}
-                  className={`text-2xl transition transform hover:scale-110 p-2 rounded-full hover:bg-white/5 ${isStarred ? "grayscale-0" : "grayscale opacity-50 hover:opacity-100"}`}
-                  title={isStarred ? "Unstar Project" : "Star Project"}
-                >
-                  ⭐
-                </button>
-              )}
-            </div>
-
-            <div className="bg-[#131313] border border-white/10 rounded-2xl p-6 mb-8 shadow-2xl relative overflow-hidden">
-              <p className={`text-lg text-gray-300 leading-relaxed font-light whitespace-pre-wrap ${!isDescriptionExpanded ? "line-clamp-6" : ""}`}>
-                {project.description}
-              </p>
-              {project.description && project.description.length > 300 && (
-                <button
-                  onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
-                  className="mt-2 text-purple-400 hover:text-purple-300 font-semibold text-sm focus:outline-none hover:underline"
-                >
-                  {isDescriptionExpanded ? "Read Less" : "Read More..."}
-                </button>
-              )}
-            </div>
-
-            {/* Actions Bar (Download & Verify) */}
-            {user && project.filePath && (
-              <div ref={downloadRef} className="mb-8 flex flex-col items-start gap-4">
-                <button
-                  onClick={handleDownloadProject}
-                  className={`w-full md:w-auto px-8 py-4 rounded-xl shadow-lg transform transition duration-300 flex justify-center items-center gap-3 font-bold text-lg min-w-[200px] ${downloading
-                    ? "bg-gray-800 cursor-not-allowed opacity-50 text-gray-400"
-                    : "bg-gradient-to-r from-green-500 to-emerald-600 hover:scale-105 hover:from-green-400 hover:to-emerald-500 text-white hover:shadow-green-500/20"
-                    }`}
-                >
-                  {downloading ? (
-                    <>
-                      <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <span className="flex items-center gap-2">Download Zip folder <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-yellow-400 fill-yellow-400/20"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg></span>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></svg>
-                    </>
-                  )}
-                </button>
-                {role !== 'admin' && !user.emailVerified && (
-                  <div className="flex items-center gap-2 text-yellow-500 text-sm bg-yellow-500/5 px-4 py-2 rounded-lg border border-yellow-500/10">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></svg>
-                    <div className="flex flex-col">
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-medium">Please verify your email to download this project.</span>
-                        <span className="opacity-90">After verifying, click the Download button again.</span>
-                        <span className="text-xs opacity-75">If it still doesn't work, refresh the page once.</span>
-                      </div>
-                      <div className="mt-2 flex items-center gap-2">
-                        <button
-                          onClick={async () => {
-                            const toastId = toast.loading("Sending verification email...");
-                            try {
-                              await sendEmailVerification(user);
-                              toast.success("Verification email resent. Please check your inbox (or Spam folder).", { id: toastId });
-                            } catch (err) {
-                              toast.error("Failed to send email: " + err.message, { id: toastId });
-                            }
-                          }}
-                          className="text-yellow-400 hover:text-yellow-300 font-bold underline transition-colors"
-                        >
-                          Resend Verification Email
-                        </button>
-                        <span className="text-[10px] opacity-50">• Check Spam/Promotions folder</span>
-                      </div>
-                    </div>
+            {/* --- NEW HERO SECTION (GitHub Repo Style) --- */}
+            <div className="mb-10 animate-in fade-in slide-in-from-top-4 duration-700">
+              <div className="flex flex-wrap items-center gap-3 mb-4">
+                <div className="flex items-center gap-2 bg-purple-500/10 text-purple-400 px-3 py-1 rounded-full border border-purple-500/20 text-[10px] font-black uppercase tracking-widest">
+                  <User className="w-3 h-3" />
+                  {project.authorName || (project.sourceType === "projectbro" ? "ProjectBro" : "Community")}
+                </div>
+                <div className="flex items-center gap-2 bg-blue-500/10 text-blue-400 px-3 py-1 rounded-full border border-blue-500/20 text-[10px] font-black uppercase tracking-widest">
+                  {project.category || "General"}
+                </div>
+                {project.githubUrl && (
+                  <div className="flex items-center gap-2 bg-green-500/10 text-green-400 px-3 py-1 rounded-full border border-green-500/20 text-[10px] font-black uppercase tracking-widest">
+                    Open Source
                   </div>
                 )}
               </div>
-            )}
 
-            {/* How To Run Instructions */}
-            <div className="mb-8">
-              <button
-                onClick={() => setIsInstructionsOpen(!isInstructionsOpen)}
-                className="flex items-center gap-3 w-full text-left group cursor-pointer"
-              >
-                <h3 className="text-lg font-bold text-white group-hover:text-purple-300 transition-colors duration-200">
-                  HOW TO RUN THIS PROJECT ON YOUR DEVICE❔
-                </h3>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className={`text-purple-400 transition-transform duration-300 ${isInstructionsOpen ? "rotate-180" : "rotate-0"}`}
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-
-              <div
-                className={`overflow-hidden transition-all duration-500 ease-in-out ${isInstructionsOpen ? "max-h-[800px] opacity-100 mt-4" : "max-h-0 opacity-0 mt-0"
-                  }`}
-              >
-                <div className="bg-gradient-to-br from-purple-900/40 to-black/40 border border-purple-500/20 rounded-2xl overflow-hidden text-gray-200">
-
-                  {/* Method Tabs */}
-                  <div className="flex gap-2 px-6 py-3 bg-white/5 border-b border-white/10">
-                    <button
-                      onClick={() => setActiveMethod(1)}
-                      className={`px-4 py-1.5 rounded-lg text-sm font-mono transition-colors border ${activeMethod === 1
-                        ? "bg-purple-600/20 border-purple-500 text-purple-300"
-                        : "bg-transparent border-transparent text-gray-400 hover:text-gray-200 hover:bg-white/5"
-                        }`}
-                    >
-                      💻 Method 1
-                    </button>
-                    <button
-                      onClick={() => setActiveMethod(2)}
-                      className={`px-4 py-1.5 rounded-lg text-sm font-mono transition-colors border ${activeMethod === 2
-                        ? "bg-purple-600/20 border-purple-500 text-purple-300"
-                        : "bg-transparent border-transparent text-gray-400 hover:text-gray-200 hover:bg-white/5"
-                        }`}
-                    >
-                      🚀 Method 2
-                      <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full ml-1">Recommended</span>
-                    </button>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="flex-1">
+                  <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-white leading-tight mb-4 tracking-tight">
+                    {project.title}
+                  </h1>
+                  <div className="flex flex-wrap items-center gap-6 text-gray-500 text-sm font-bold">
+                    <div className="flex items-center gap-2"><Eye className="w-4 h-4" /> {project.views || 0} <span className="text-gray-600 font-medium">Views</span></div>
+                    <div className="flex items-center gap-2"><Download className="w-4 h-4" /> {project.downloadCount || 0} <span className="text-gray-600 font-medium">Downloads</span></div>
+                    <div className="flex items-center gap-2"><Star className="w-4 h-4" /> {isStarred ? "Starred" : "Favorite"}</div>
                   </div>
+                </div>
 
-                  {/* Tab Content */}
-                  <div className="p-6">
-                    {activeMethod === 1 && (
-                      <div>
-                        <p className="text-sm text-gray-400 mb-4">Quick Run — Beginner Friendly</p>
-                        <ol className="list-decimal list-inside space-y-2 text-gray-300 text-sm">
-                          <li>Download the ZIP folder.</li>
-                          <li>Extract the ZIP file.</li>
-                          <li>Open the extracted folder.</li>
-                          <li>
-                            Double-click <span className="bg-black/50 px-2 py-1 rounded text-purple-300 font-mono text-sm">index.html</span>.
-                          </li>
-                          <li>The application will open in your browser.</li>
-                        </ol>
-                      </div>
-                    )}
-
-                    {activeMethod === 2 && (
-                      <div>
-                        <p className="text-sm text-gray-400 mb-4">Recommended — Live Server + Full Support</p>
-                        <ol className="list-decimal list-inside space-y-2 text-gray-300 text-sm">
-                          <li>Download and extract the ZIP folder.</li>
-                          <li>Open the folder in <span className="text-purple-300 font-semibold">VS Code</span>.</li>
-                          <li>Install the <span className="text-purple-300 font-semibold">Live Server</span> extension.</li>
-                          <li>
-                            Right-click <span className="bg-black/50 px-2 py-1 rounded text-purple-300 font-mono text-sm">index.html</span> → Click <span className="text-purple-300">"Open with Live Server"</span>.
-                          </li>
-                          <li>The project will run on <span className="text-green-400 font-mono">http://localhost</span> with full PWA support.</li>
-                        </ol>
-                      </div>
-                    )}
-                  </div>
-
+                <div className="flex items-center gap-3">
+                  {user && (
+                    <button
+                      onClick={toggleStar}
+                      className={`flex items-center gap-2 px-5 py-2.5 rounded-xl border font-bold text-sm transition-all duration-300 ${isStarred
+                        ? "bg-purple-600 border-purple-500 text-white shadow-[0_0_20px_rgba(168,85,247,0.3)]"
+                        : "bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10"}`}
+                    >
+                      <Star className={`w-4 h-4 ${isStarred ? "fill-white" : ""}`} />
+                      {isStarred ? "Saved" : "Save Project"}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Project Screenshots Section */}
+            {/* --- PRIMARY ACTIONS BAR --- */}
+            <div className="grid grid-cols-1 md:flex items-center gap-4 mb-14">
+              {user && project.githubUrl ? (
+                <a
+                  href={project.githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 md:flex-none flex items-center justify-center gap-4 px-8 py-5 md:py-6 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-lg md:text-xl rounded-[2rem] shadow-2xl shadow-purple-500/20 transition-all transform hover:-translate-y-1 group border border-purple-500/50"
+                >
+                  <Github className="w-7 h-7" />
+                  View on GitHub
+                  <ExternalLink className="w-5 h-5 opacity-0 group-hover:opacity-100 transition-all group-hover:translate-x-1" />
+                </a>
+              ) : user && (project.zipPath || project.filePath || project.zipUrl || project.zipURL || project.fileURL) && (
+                <button
+                  onClick={handleDownloadProject}
+                  disabled={downloading}
+                  className="flex-1 md:flex-none flex items-center justify-center gap-4 px-8 py-5 md:py-6 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-lg md:text-xl rounded-[2rem] shadow-2xl shadow-purple-500/20 transition-all transform hover:-translate-y-1 border border-purple-500/50"
+                >
+                  <Download className="w-7 h-7" />
+                  {downloading ? "Processing..." : "Download Project (ZIP)"}
+                </button>
+              )}
+
+              {user && project.liveDemoUrl && (
+                <a
+                  href={project.liveDemoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 md:flex-none flex items-center justify-center gap-3 px-8 py-5 md:py-6 bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 font-bold text-lg md:text-xl rounded-[2rem] shadow-xl transition-all transform hover:-translate-y-1 group"
+                >
+                  <Globe className="w-6 h-6 text-blue-400" />
+                  Live Demo
+                  <ExternalLink className="w-5 h-5 opacity-50 group-hover:opacity-100 transition-all" />
+                </a>
+              )}
+
+              {user && project.githubUrl && project.filePath && (
+                <button
+                  onClick={handleDownloadProject}
+                  disabled={downloading}
+                  className="flex items-center gap-2 px-6 py-5 md:py-6 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 rounded-[2rem] transition-all text-base font-bold group shadow-xl"
+                  title="Download ZIP for offline use"
+                >
+                  <Download className="w-5 h-5" />
+                  {downloading ? "..." : "ZIP"}
+                </button>
+              )}
+            </div>
+
+            {/* Project Screenshots Section (MOVED UP FOR GUESTS) */}
             {project.screenshots && project.screenshots.length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center gap-2 mb-4">
                   <h3 className="text-xl font-bold text-white border-l-4 border-purple-500 pl-3">Project Screenshots</h3>
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-purple-400"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" /></svg>
                 </div>
-                <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+                <div className="flex gap-6 overflow-x-auto pb-6 scrollbar-hide snap-x">
                   {project.screenshots.map((url, index) => (
                     <img
                       key={index}
                       src={url}
                       alt={`Project screenshot showing ${project.title} interface and features - Screenshot ${index + 1}`}
                       loading="lazy"
-                      className="h-48 w-auto rounded-xl border border-white/10 hover:border-purple-500/50 hover:scale-105 transition duration-300 shadow-md cursor-pointer object-cover"
+                      className="h-64 md:h-80 w-auto rounded-3xl border border-white/10 hover:border-purple-500/50 hover:scale-[1.02] transition duration-500 shadow-2xl cursor-pointer object-cover snap-center"
                       onClick={() => setSelectedImage({ url, index })}
                     />
                   ))}
@@ -505,71 +471,223 @@ export default function ProjectDetails() {
               </div>
             )}
 
-            {/* Partial Preview Note */}
-            <div className="mb-8 mt-2 text-center px-4 preview-note">
-              <p className="text-sm text-gray-300 font-light">
-                The snippet below showcases selected sections of the project for demonstration purposes.
-                For the complete source code and full implementation details, please download the <span
-                  className="text-purple-400 font-semibold cursor-pointer hover:text-purple-300 hover:underline transition-colors"
-                  onClick={() => downloadRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                >ZIP file above</span>.
-              </p>
-            </div>
+            {/* Email Verification Banner (if needed) */}
+            {user && role !== 'admin' && !user.emailVerified && (
+              <div className="mb-8 p-6 bg-yellow-500/10 border border-yellow-500/20 rounded-[2rem] flex items-start gap-5 animate-pulse">
+                <AlertCircle className="w-6 h-6 text-yellow-500 shrink-0 mt-1" />
+                <div>
+                  <p className="font-bold text-yellow-500 mb-1">Verify your email to enable downloads</p>
+                  <p className="text-yellow-500/70 text-sm mb-3 italic">Some professional resources require a verified account.</p>
+                  <button
+                    onClick={async () => {
+                      const toastId = toast.loading("Sending verification email...");
+                      try {
+                        await sendEmailVerification(user);
+                        toast.success("Verification email resent!", { id: toastId });
+                      } catch (err) {
+                        toast.error("Error: " + err.message, { id: toastId });
+                      }
+                    }}
+                    className="text-xs font-black uppercase tracking-widest border-b border-yellow-500/30 hover:text-yellow-400 transition-colors"
+                  >
+                    Resend Verification
+                  </button>
+                </div>
+              </div>
+            )}
 
-            <div className="relative group">
-              <div className={`bg-[#0a0a0a] rounded-2xl overflow-hidden border border-white/10 shadow-2xl relative ${!user ? "select-none" : ""}`}>
-                <div className="flex items-center justify-between px-6 py-3 bg-white/5 border-b border-white/10 flex-wrap gap-4">
-                  <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-                    {project.codeSnippets && project.codeSnippets.length > 0 ? (
-                      project.codeSnippets.map((snippet, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => setActiveSnippetIndex(idx)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors border ${activeSnippetIndex === idx
-                            ? "bg-purple-600/20 border-purple-500 text-purple-300"
-                            : "bg-transparent border-transparent text-gray-400 hover:text-gray-200 hover:bg-white/5"
-                            }`}
-                        >
-                          {snippet.title || `Snippet ${idx + 1}`}
-                        </button>
-                      ))
-                    ) : (
-                      <span className="text-sm text-gray-400">Sample Code</span>
-                    )}
+            {/* --- RESTRICTED CONTENT AREA --- */}
+            <div className="relative">
+              <div className={`transition-all duration-500 ${!user ? "blur-[8px] select-none pointer-events-none opacity-40" : ""}`}>
+
+                <div className="bg-[#131313] border border-white/5 rounded-[2.5rem] p-8 md:p-10 mb-10 shadow-2xl relative overflow-hidden group/desc">
+                  <div className="absolute top-0 right-0 p-10 opacity-[0.03] group-hover/desc:opacity-[0.05] transition-opacity pointer-events-none">
+                    <FileText className="w-64 h-64 -rotate-12" />
                   </div>
-                  {user && (
-                    <div className="flex flex-wrap gap-3">
-                      <button
-                        onClick={handleCopy}
-                        className="flex items-center gap-2 text-xs bg-purple-600/10 hover:bg-purple-600/20 text-purple-300 hover:text-white border border-purple-500/20 px-3 py-1.5 rounded-lg transition duration-200 font-semibold group"
+                  <h3 className="text-[10px] uppercase tracking-[0.2em] font-black text-purple-500 mb-6 flex items-center gap-3">
+                    <div className="w-8 h-[1px] bg-purple-500/30"></div> About Project
+                  </h3>
+                  <p className={`text-xl text-gray-300 leading-relaxed font-medium italic whitespace-pre-wrap ${!isDescriptionExpanded ? "line-clamp-6" : ""}`}>
+                    {project.description}
+                  </p>
+                  {project.description && project.description.length > 300 && (
+                    <button
+                      onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
+                      className="mt-6 flex items-center gap-2 text-purple-400 hover:text-purple-300 font-black text-xs uppercase tracking-widest focus:outline-none group/btn"
+                    >
+                      {isDescriptionExpanded ? "Show Less" : "Expand Description"}
+                      <div className={`w-4 h-4 transition-transform duration-300 ${isDescriptionExpanded ? 'rotate-180' : ''}`}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                      </div>
+                    </button>
+                  )}
+
+                  {/* GitHub Mini Info Card */}
+                  {project.githubUrl && (
+                    <div className="mt-10 p-6 bg-black/40 border border-white/5 rounded-3xl flex items-center justify-between group/repo">
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10 group-hover/repo:border-purple-500/50 transition-colors">
+                          <Github className="w-6 h-6 text-gray-400 group-hover/repo:text-white transition-colors" />
+                        </div>
+                        <div>
+                          <p className="text-[10px] uppercase tracking-widest text-gray-500 font-bold mb-1">Source Code</p>
+                          <p className="text-lg font-black text-white group-hover/repo:text-purple-400 transition-colors truncate">
+                            {getRepoName(project.githubUrl) || "GitHub Repository"}
+                          </p>
+                        </div>
+                      </div>
+                      <a
+                        href={project.githubUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center border border-white/5 hover:border-purple-500/30 hover:bg-white/10 transition-all"
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70 group-hover:opacity-100"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
-                        Copy Code
-                      </button>
+                        <ExternalLink className="w-4 h-4 text-gray-500" />
+                      </a>
                     </div>
                   )}
                 </div>
-                <pre className={`p-6 overflow-x-auto text-sm font-mono text-green-400 bg-black scrollbar-hide ${!user ? "blur-sm opacity-50" : ""}`}>
-                  <code>
-                    {project.codeSnippets?.[activeSnippetIndex]?.code || project.code}
-                  </code>
-                </pre>
+
+                {/* Dynamic Installation Card */}
+                <div className="mb-12">
+                  <h3 className="text-xl font-black text-white mb-6 flex items-center gap-3">
+                    <Terminal className="w-6 h-6 text-purple-500" />
+                    Installation & Setup
+                  </h3>
+
+                  <div className="bg-[#0d0d0d] border border-white/5 rounded-3xl overflow-hidden shadow-2xl">
+                    <div className="flex items-center justify-between px-6 py-3 bg-white/5 border-b border-white/10">
+                      <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full bg-red-500/50"></div>
+                        <div className="w-3 h-3 rounded-full bg-yellow-500/50"></div>
+                        <div className="w-3 h-3 rounded-full bg-green-500/50"></div>
+                      </div>
+                      <span className="text-[10px] uppercase tracking-widest font-black text-gray-500">Terminal — bash</span>
+                    </div>
+
+                    <div className="p-8 space-y-8">
+                      {project.githubUrl ? (
+                        <div className="space-y-6">
+                          <div className="group/step">
+                            <div className="flex items-center gap-4 mb-3">
+                              <div className="w-6 h-6 rounded-full bg-purple-500/10 flex items-center justify-center text-[10px] font-black text-purple-400 border border-purple-500/20">1</div>
+                              <p className="text-sm font-bold text-gray-300">Clone the repository</p>
+                            </div>
+                            <div className="relative group/cmd">
+                              <code className="block w-full bg-black/50 p-4 rounded-xl text-purple-300 font-mono text-sm border border-white/5 group-hover/cmd:border-purple-500/30 transition-colors">
+                                git clone {project.githubUrl}
+                              </code>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(`git clone ${project.githubUrl}`);
+                                  toast.success("Clone command copied! 📋");
+                                }}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 bg-white/5 hover:bg-white/10 rounded-lg text-gray-500 transition-all opacity-0 group-hover/cmd:opacity-100"
+                              >
+                                <Copy className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="group/step">
+                            <div className="flex items-center gap-4 mb-3">
+                              <div className="w-6 h-6 rounded-full bg-purple-500/10 flex items-center justify-center text-[10px] font-black text-purple-400 border border-purple-500/20">2</div>
+                              <p className="text-sm font-bold text-gray-300">Enter project directory</p>
+                            </div>
+                            <div className="relative group/cmd">
+                              <code className="block w-full bg-black/50 p-4 rounded-xl text-purple-300 font-mono text-sm border border-white/5 group-hover/cmd:border-purple-500/30 transition-colors">
+                                cd {getRepoName(project.githubUrl)?.split('/')[1] || "project-folder"}
+                              </code>
+                              <button
+                                onClick={() => {
+                                  const folder = getRepoName(project.githubUrl)?.split('/')[1] || "project-folder";
+                                  navigator.clipboard.writeText(`cd ${folder}`);
+                                  toast.success("Directory command copied! 📋");
+                                }}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 bg-white/5 hover:bg-white/10 rounded-lg text-gray-500 transition-all opacity-0 group-hover/cmd:opacity-100"
+                              >
+                                <Copy className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="group/step">
+                            <div className="flex items-center gap-4 mb-3">
+                              <div className="w-6 h-6 rounded-full bg-purple-500/10 flex items-center justify-center text-[10px] font-black text-purple-400 border border-purple-500/20">3</div>
+                              <p className="text-sm font-bold text-gray-300">Install dependencies & Run</p>
+                            </div>
+                            <div className="relative group/cmd">
+                              <div className="bg-black/50 p-4 rounded-xl border border-white/5 space-y-2 group-hover/cmd:border-purple-500/30 transition-colors">
+                                <code className="block text-green-400 font-mono text-sm font-bold">npm install</code>
+                                <code className="block text-green-400 font-mono text-sm font-bold">npm run dev</code>
+                              </div>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(`npm install && npm run dev`);
+                                  toast.success("Execution commands copied! 📋");
+                                }}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 bg-white/5 hover:bg-white/10 rounded-lg text-gray-500 transition-all opacity-0 group-hover/cmd:opacity-100"
+                              >
+                                <Copy className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-6">
+                          <div className="flex items-center gap-4 mb-2">
+                            <div className="w-10 h-10 rounded-2xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20">
+                              <Info className="w-5 h-5 text-blue-400" />
+                            </div>
+                            <div>
+                              <p className="font-bold text-gray-200">ZIP Installation</p>
+                              <p className="text-xs text-gray-500">Manual setup instructions</p>
+                            </div>
+                          </div>
+                          <ol className="list-decimal list-inside space-y-4 text-gray-300 text-sm font-medium">
+                            <li className="p-4 bg-white/[0.02] border border-white/5 rounded-2xl">Download and extract the <span className="text-purple-400 font-black">ZIP folder</span>.</li>
+                            <li className="p-4 bg-white/[0.02] border border-white/5 rounded-2xl">Open the folder in <span className="text-purple-400 font-black">VS Code</span>.</li>
+                            <li className="p-4 bg-white/[0.02] border border-white/5 rounded-2xl">Right-click <span className="text-green-400 font-mono">index.html</span> and select <span className="text-blue-400 font-bold">"Open with Live Server"</span>.</li>
+                          </ol>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="px-8 py-4 bg-white/5 border-t border-white/10 flex items-center gap-3">
+                      <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                      <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Setup Environment Ready</p>
+                    </div>
+                  </div>
+                </div>
+
               </div>
 
+              {/* AUTH OVERLAY */}
               {!user && (
-                <div className="absolute inset-0 flex items-center justify-center z-10 bg-black/50 backdrop-blur-[2px] rounded-2xl">
-                  <div className="bg-[#1a1033]/90 backdrop-blur-xl p-8 rounded-2xl shadow-2xl text-center border border-purple-500/30 w-full max-w-sm mx-4">
-                    <p className="text-xl mb-6 font-bold text-white">Login to view sample code 🔒</p>
+                <div className="absolute inset-0 flex items-center justify-center z-10 px-4">
+                  <div className="bg-[#1a1033]/90 backdrop-blur-2xl p-8 rounded-3xl shadow-2xl text-center border border-purple-500/30 w-full max-w-sm sticky top-1/2 -translate-y-1/2 shadow-[0_0_100px_rgba(139,92,246,0.15)]">
+                    <div className="w-16 h-16 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-6 border border-purple-500/30">
+                      <Lock className="w-8 h-8 text-purple-400" />
+                    </div>
+                    <h3 className="text-2xl mb-3 font-black text-white">Unlock Full Details</h3>
+                    <p className="text-gray-400 text-sm mb-8">Login or create an account to view the project description, installation steps, and download resources.</p>
+
                     <button
                       onClick={() => navigate("/login")}
-                      className="w-full bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white py-3 rounded-xl font-bold transition duration-300 shadow-[0_0_20px_rgba(139,92,246,0.3)] hover:shadow-[0_0_30px_rgba(139,92,246,0.5)] transform hover:-translate-y-1"
+                      className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white py-4 rounded-xl font-bold transition duration-300 shadow-[0_0_20px_rgba(139,92,246,0.3)] hover:shadow-[0_0_30px_rgba(139,92,246,0.5)] transform hover:-translate-y-1"
                     >
-                      Login Now
+                      Login to Continue
                     </button>
+
+                    <p className="mt-6 text-sm text-gray-500">
+                      New here? <button onClick={() => navigate("/register")} className="text-purple-400 font-bold hover:text-purple-300 hover:underline">Sign up for free</button>
+                    </p>
                   </div>
                 </div>
               )}
             </div>
+
+
           </div>
 
           {/* Fullscreen Image Modal */}

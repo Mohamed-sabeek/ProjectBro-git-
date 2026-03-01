@@ -1,81 +1,90 @@
 import React, { useState } from 'react';
-import { ChevronDown, HelpCircle, FileText, Download, Shield, User, Mail, Trash2, Lock, AlertTriangle, Rocket, Clock, CheckCircle, Sparkles } from 'lucide-react';
+import { ChevronDown, HelpCircle, FileText, Download, Shield, User, Mail, Trash2, Lock, AlertTriangle, Rocket, Clock, CheckCircle, Sparkles, Database, Activity, Eye, School } from 'lucide-react';
 
 const faqData = [
+    // GENERAL & PLATFORM
     {
-        question: "Is my data secure on ProjectBro?",
-        answer: "Yes. ProjectBro utilizes secure Google Cloud infrastructure, HTTPS encryption for data transmission, and Google Firebase for authentication. We implement role-based access controls to ensure your data is protected against unauthorized access.",
+        question: "Is ProjectBro affiliated with universities?",
+        answer: "No. ProjectBro is an independent platform built for students and developers. We operate independently and are not officially endorsed by any specific academic institution.",
+        icon: School
+    },
+    {
+        question: "Can I submit these projects as my own coursework?",
+        answer: "No. The projects hosted here are strictly for educational reference and structural study. Users must adhere to their own institution's academic integrity policies regarding plagiarism.",
+        icon: AlertTriangle
+    },
+    // SECURITY & ACCESS
+    {
+        question: "Is my data secure?",
+        answer: "We use standard industry practices, including HTTPS encryption and secure Google Cloud hosting, to protect user data. While we strive to maintain a secure environment, no system is entirely foolproof.",
         icon: Shield
     },
     {
-        question: "Why do I need to verify my email?",
-        answer: "Email verification is a mandatory security measure to ensure legitimate access and protect our resources. Users must complete email verification before they are granted access to download project files.",
+        question: "Do you store my passwords?",
+        answer: "No. Authentication is handled safely by Google Firebase Auth. We do not store, encrypt, or have access to your passwords directly.",
         icon: Lock
     },
     {
-        question: "Why can’t I download a project?",
-        answer: "Project downloads are restricted to registered and verified users. To access downloads, please ensure you are logged in to your account and have successfully verified your email address.",
-        icon: Download
-    },
-    {
-        question: "Can I submit these projects as my own?",
-        answer: "No. All projects are provided strictly for educational and reference purposes. Users are expected to maintain academic integrity; plagiarism or the redistribution of source code as original work is strictly prohibited.",
-        icon: AlertTriangle
-    },
-    {
-        question: "Why is my download count increasing?",
-        answer: "Each time you download a project, it is recorded in your dashboard for audit logs and platform analytics. This helps us ensure that the resource is used responsibly.",
-        icon: FileText
-    },
-    {
-        question: "How can I become an admin?",
-        answer: "Admin status is a managed role restricted to the platform development and quality assurance team. This ensures that every project uploaded to ProjectBro meets our high quality and security standards.",
-        icon: User
-    },
-    {
-        question: "Are the projects free to use?",
-        answer: "Projects are provided freely for personal learning and academic research. Any commercial redistribution, resale, or unauthorized sharing of direct download links is strictly prohibited.",
-        icon: HelpCircle
-    },
-    {
-        question: "Why is the verification email going to spam?",
-        answer: "Occasionally, automated emails may be flagged by your provider. Please check your spam folder and mark our communications as 'Not Spam' to receive future account updates.",
+        question: "Why do I need to verify my email?",
+        answer: "Email verification is a required step to access downloads. This helps us minimize automated bot activity and ensures our resources are accessed by legitimate users.",
         icon: Mail
     },
     {
-        question: "Can I delete my account?",
-        answer: "Users may request the permanent deletion of their account and associated data at any time. To proceed, please contact our support team via email or our official WhatsApp channels for verification.",
-        icon: Trash2
+        question: "Why are my downloads logged?",
+        answer: "We temporarily track download counts to monitor platform usage trends and help prevent automated abuse of our storage resources.",
+        icon: Activity
     },
     {
-        question: "How do I submit my own project?",
-        answer: "Navigate to the 'My Projects' page from the navbar. Click 'Upload New Project' and provide the required details, including a title, description, tech stack, source code (ZIP), and screenshots. Ensure your project meets our quality standards before submitting.",
-        icon: Rocket
+        question: "Can admins see my private uploads?",
+        answer: "Yes. During the initial pending phase, designated platform moderators have access to your uploaded files strictly for the purpose of reviewing code quality and safety before publication.",
+        icon: Eye
+    },
+    // SUBMISSIONS & MODERATION
+    {
+        question: "What file types are allowed?",
+        answer: "We only accept standard ZIP archives for source code and standard image formats (PNG, JPG, WebP) for screenshots. Executable files are not allowed.",
+        icon: FileText
     },
     {
-        question: "What happens after I submit a project?",
-        answer: "Your submission will appear as 'Pending' in your dashboard. Our administrators will manually review the code and documentation. Once the initial review is complete, the status will update to 'Approved' or 'Rejected'. Approval confirms the submission has passed initial quality checks.",
+        question: "How long does the moderation review take?",
+        answer: "Our team reviews each submission manually. While we aim to process reviews as quickly as possible, timeframes depend on the current volume of community uploads.",
         icon: Clock
     },
     {
-        question: "Does approval mean my project is published?",
-        answer: "No. Approval is a confirmation that your resource has cleared the moderation review. Officially publishing a project to the public gallery involves a final technical audit and category placement by our team to maintain platform integrity.",
-        icon: CheckCircle
-    },
-    {
-        question: "Why was my project rejected?",
-        answer: "Projects may be rejected for several reasons: incomplete source code, lack of proper documentation, plagiarism, security concerns (e.g., hardcoded credentials), or low technical quality. If rejected, a specific reason may be provided in your submission history.",
-        icon: AlertTriangle
-    },
-    {
-        question: "Can I resubmit a rejected project?",
-        answer: "Yes. If your project was rejected, we encourage you to address the feedback or fix the identified issues and resubmit. We value high-quality contributions and are happy to review improved versions of your work.",
+        question: "Can I update a project after submitting it?",
+        answer: "If your project is approved and you need to release a new version or fix bugs, you can upload a new ZIP file via your dashboard, which will initiate a new brief review cycle.",
         icon: Sparkles
     },
     {
-        question: "Who can see my uploaded project files?",
-        answer: "Until a project is officially published, your uploaded ZIP files and screenshots are only accessible to you and authorized platform administrators. We treat submission data with high confidentiality during the moderation process.",
-        icon: Shield
+        question: "Why was my project rejected?",
+        answer: "Projects may be declined for reasons like incomplete code, lack of documentation, detected plagiarism, or missing screenshots. We usually provide feedback so you can improve and resubmit.",
+        icon: HelpCircle
+    },
+    {
+        question: "What happens if a project is reported?",
+        answer: "If a published project is flagged for plagiarism, security risks, or inappropriate content, it will be temporarily hidden while our team investigates. Violations may result in project removal or account suspension at our discretion.",
+        icon: AlertTriangle
+    },
+    {
+        question: "Can published projects be removed?",
+        answer: "Yes. If you wish to remove a published project, you may contact the ProjectBro support team with your request. Removal is subject to administrative review and approval to ensure platform stability and compliance with our policies.",
+        icon: Trash2
+    },
+    // ACCOUNT & DATA
+    {
+        question: "Can I request an export of my data?",
+        answer: "Yes, verified users can request a copy of their personal data and submission history by contacting our support email.",
+        icon: Database
+    },
+    {
+        question: "What happens to inactive accounts?",
+        answer: "Accounts that remain completely inactive for extended periods may eventually be subject to review or deletion to minimize data storage. We will attempt to notify you via email beforehand.",
+        icon: User
+    },
+    {
+        question: "Can I delete my account?",
+        answer: "Yes. You can request the permanent deletion of your account and associated data. Once verified by support, this action is irreversible.",
+        icon: Trash2
     }
 ];
 

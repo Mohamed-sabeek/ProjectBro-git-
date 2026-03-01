@@ -142,8 +142,8 @@ export default function Favorites() {
         <div className="min-h-screen p-8 bg-[#0a0a0a]">
             {/* Header */}
             <div className="max-w-7xl mx-auto mb-10">
-                <Link to="/dashboard" className="text-gray-400 hover:text-white transition-colors flex items-center gap-2 mb-6 w-fit">
-                    <ArrowLeft className="w-4 h-4" /> Back to Dashboard
+                <Link to="/dashboard" className="text-gray-400 hover:text-purple-500 transition-colors flex items-center gap-2 mb-6 w-fit group">
+                    <ArrowLeft className="w-4 h-4 group-hover:text-purple-500" /> <span className="group-hover:text-purple-500">Back to Dashboard</span>
                 </Link>
                 <div className="flex items-center justify-between border-b border-white/5 pb-6">
                     <div>

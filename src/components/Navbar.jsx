@@ -35,8 +35,10 @@ export default function Navbar() {
     { name: "About", path: "/about", show: true },
     { name: "Privacy", path: "/privacy", show: true },
     { name: "FAQ", path: "/faq", show: true },
-    { name: "My Projects", path: "/my-projects", show: !!user && role !== "admin" },
+    { name: "Contact", path: "/contact", show: role !== "admin" },
+    { name: "Upload", path: "/upload", show: !!user && role !== "admin" },
     { name: "Dashboard", path: "/dashboard", show: !!user },
+    { name: "Messages", path: "/admin/messages", show: !!user && role === "admin" },
   ];
 
   const isActive = (path) => location.pathname === path;
