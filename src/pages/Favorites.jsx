@@ -126,7 +126,7 @@ export default function Favorites() {
 
             if (sortBy === "Newest") return b.createdAt?.toMillis() - a.createdAt?.toMillis();
             if (sortBy === "Most Viewed") return (b.views || 0) - (a.views || 0);
-            if (sortBy === "Most Downloaded") return (b.downloadCount || 0) - (a.downloadCount || 0);
+            if (sortBy === "Most Downloaded") return (b.totalDownloads || 0) - (a.totalDownloads || 0);
             return 0;
         });
 
@@ -273,7 +273,7 @@ export default function Favorites() {
                                             </span>
                                             <span className="flex items-center gap-1.5">
                                                 <Download className="w-3.5 h-3.5" />
-                                                {project.downloadCount || 0}
+                                                {project.totalDownloads || 0}
                                             </span>
                                         </div>
                                         <span>{project.createdAt?.toDate().toLocaleDateString()}</span>

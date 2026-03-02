@@ -72,8 +72,7 @@ service cloud.firestore {
       }
 
       match /downloads/{docId} {
-        allow read, delete: if isOwner(userId);
-        allow create, update: if false;
+        allow read, write: if isOwner(userId);
       }
 
       match /views/{docId} {
@@ -89,8 +88,30 @@ service cloud.firestore {
       // Public read
       allow read: if true;
 
-      // Only admin can create/update/delete
-      allow write: if isAdmin();
+      // Only admin can create/delete
+      allow create, delete: if isAdmin();
+      
+      // Allow admin to update any field
+      // Allow authenticated users to increment views, githubClicks, or downloadCount by +1 only
+      allow update: if isAdmin() || (
+        isLoggedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+        && request.resource.data.views == resource.data.get('views', 0) + 1
+      ) || (
+        isLoggedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['githubClicks'])
+        && request.resource.data.githubClicks == resource.data.get('githubClicks', 0) + 1
+      ) || (
+        isLoggedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloadCount'])
+        && request.resource.data.downloadCount == resource.data.get('downloadCount', 0) + 1
+      );
+
+      // Subcollection for tracking unique downloads/clicks per user
+      match /downloads/{userId} {
+        allow read: if isAdmin() || isOwner(userId);
+        allow create: if isLoggedIn() && request.auth.uid == userId;
+      }
     }
 
     /* =========================

@@ -21,6 +21,7 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const Upload = lazy(() => import('./pages/Upload'));
 const SubmissionsHistory = lazy(() => import('./pages/SubmissionsHistory'));
+const ProjectsHistory = lazy(() => import('./pages/ProjectsHistory'));
 const SubmissionsPage = lazy(() => import('./pages/SubmissionsPage'));
 const AdminProjectDetail = lazy(() => import("./pages/AdminProjectDetail"));
 const UserProjectDetail = lazy(() => import("./pages/UserProjectDetail"));
@@ -93,6 +94,11 @@ function App() {
           <Route path="/admin/submissions/:id" element={
             <ProtectedRoute adminOnly={true}>
               <AdminProjectDetail />
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/projects-history" element={
+            <ProtectedRoute adminOnly={true}>
+              <ProjectsHistory />
             </ProtectedRoute>
           } />
           <Route path="/admin/messages" element={

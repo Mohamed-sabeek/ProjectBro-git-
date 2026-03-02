@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from "firebase/auth";
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { setDoc, doc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebase";
 import { signInWithGoogle } from "../auth"; // 🔐 Import Google Auth logic
@@ -148,20 +148,18 @@ export default function Register() {
 
       await updateProfile(userCredential.user, { displayName: name });
 
-      // Send verification email
-      await sendEmailVerification(userCredential.user);
-
       // Create user doc
       await setDoc(doc(db, "users", userCredential.user.uid), {
+        uid: userCredential.user.uid,
         name,
         email: normalizedEmail,
         role: "user",
         createdAt: serverTimestamp(),
         photoURL: userCredential.user.photoURL,
-        emailVerified: false
+        emailVerified: false // Keep property for schema consistency, but no longer required
       });
 
-      toast.success("We've sent a verification email to your inbox. Please check Spam/Promotions.", { id: toastId });
+      toast.success("Account created successfully!", { id: toastId });
 
       // 3. Clear session storage on success
       sessionStorage.removeItem("registerFormData");
@@ -400,7 +398,7 @@ export default function Register() {
               <p>ProjectBro uses trusted third-party services such as Google Firebase for authentication and secure data storage. These services operate under their own privacy policies.</p>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">5. Usage Rights</h4>
-              <p>Users may download and use projects available on this platform for:</p>
+              <p>Users may access and use projects available on this platform for:</p>
               <ul className="list-disc list-inside ml-4 mt-2">
                 <li>Educational purposes</li>
                 <li>Personal learning</li>
@@ -431,7 +429,7 @@ export default function Register() {
               </ul>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">10. Limitation of Liability</h4>
-              <p>ProjectBro is provided on an "as-is" basis. We are not responsible for any damages resulting from the misuse of platform content or downloaded projects.</p>
+              <p>ProjectBro is provided on an "as-is" basis. We are not responsible for any damages resulting from the misuse of platform content or accessed projects.</p>
 
               <h4 className="text-lg font-semibold text-purple-400 mt-4">11. Changes to This Policy</h4>
               <p>We may update this policy at any time. Continued use of the platform after updates indicates acceptance of the revised terms.</p>

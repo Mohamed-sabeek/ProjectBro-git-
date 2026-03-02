@@ -1,7 +1,6 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
 import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, updateDoc, increment, deleteDoc, arrayUnion, arrayRemove } from "firebase/firestore";
-import { sendEmailVerification } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { db, auth, functions } from "../firebase";
 import { useAuth } from "../context/AuthContext";
@@ -41,6 +40,7 @@ export default function ProjectDetails() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
+  const [githubLoading, setGithubLoading] = useState(false);
 
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
@@ -54,7 +54,6 @@ export default function ProjectDetails() {
     if (!id) return;
 
     const fetchProjectAndHandleView = async () => {
-      debugLog(`fetchProjectAndHandleView called for ID: "${id}". User: ${user?.uid || "GUEST"}`);
       try {
         const docRef = doc(db, "projects", id);
         const docSnap = await getDoc(docRef);
@@ -62,53 +61,34 @@ export default function ProjectDetails() {
         if (docSnap.exists()) {
           const projectData = docSnap.data();
           const fullProjectData = { id: docSnap.id, ...projectData };
-          debugLog(`Project document data received for ${id}:`, fullProjectData);
           setProject(fullProjectData);
 
           // Log View (Analytics)
-          logEvent(analytics, 'project_view', {
-            id: docSnap.id,
-            title: projectData.title,
-            category: projectData.category
-          });
+          if (analytics) {
+            logEvent(analytics, 'project_view', {
+              id: docSnap.id,
+              title: projectData.title,
+              category: projectData.category
+            });
+          }
 
-          // HANDLE VIEW INCREMENT (Server side via Cloud Function)
-          if (role !== "admin" && !hasViewed.current) {
-            const uid = auth.currentUser?.uid;
-            if (uid) {
-              debugLog(`Incrementing view for project: ${id} by user: ${uid}`);
-              hasViewed.current = true;
-
-              const incViewFn = httpsCallable(functions, 'incrementView');
+          // HANDLE VIEW INCREMENT (Session-based, non-admin only)
+          if (user && role !== "admin") {
+            const sessionViewKey = `viewed_${id}`;
+            if (!sessionStorage.getItem(sessionViewKey)) {
+              sessionStorage.setItem(sessionViewKey, "true");
+              
               try {
-                debugLog(`Calling incrementView Cloud Function for projectId: ${id}`);
-                const result = await incViewFn({ projectId: id });
-                debugLog("incrementView response received:", result.data);
-
-                if (result.data.incremented === false) {
-                  debugLog(`View NOT incremented on server: ${result.data.message || "Already viewed by this user"}`);
-                  return;
-                }
-                debugLog(`View SUCCESSFULLY incremented on server for project: ${id}`);
-
-                // Optimistically update local state if needed (though project state might be enough)
-                setProject(prev => prev ? ({
-                  ...prev,
-                  views: (prev.views || 0) + 1
-                }) : null);
+                await updateDoc(docRef, {
+                  views: increment(1)
+                });
+                setProject(prev => ({ ...prev, views: (prev.views || 0) + 1 }));
               } catch (err) {
-                errorLog("Error calling incrementView function:", err);
+                errorLog("Error incrementing view:", err);
               }
-            } else {
-              debugLog("GUEST user - skipping view increment.");
             }
-          } else if (role === "admin") {
-            debugLog(`ADMIN user (${user?.email}) - bypassing view increment for ${id}.`);
-          } else if (hasViewed.current) {
-            debugLog(`View already recorded in this session for project: ${id} (hasViewed.current is true).`);
           }
         } else {
-          debugLog(`Project document DOES NOT EXIST at path: "projects/${id}"`);
           navigate("/404", { replace: true });
         }
       } catch (error) {
@@ -185,67 +165,34 @@ export default function ProjectDetails() {
 
 
 
-  const handleDownloadProject = async () => {
+
+  const handleProjectClick = async (e, githubUrl) => {
+    e.preventDefault();
+
     if (!user) {
-      navigate("/login");
+      window.open(githubUrl, "_blank", "noopener,noreferrer");
       return;
     }
 
-    if (role !== "admin") {
-      await user.reload(); // Force refresh auth state from Firebase
-      await user.getIdToken(true);
-      if (!user.emailVerified) {
-        toast.error("Please verify your email before downloading.");
-        return;
-      }
+    if (role === "admin") {
+      window.open(githubUrl, "_blank", "noopener,noreferrer");
+      return;
     }
 
-    setDownloading(true);
-    const toastId = toast.loading("Preparing secure download...");
+    if (githubLoading) return;
+    setGithubLoading(true);
 
     try {
-      const secureDownload = httpsCallable(functions, 'secureDownload');
-      const result = await secureDownload({ projectId: id });
-
-      const { success, incremented } = result.data;
-
-      if (success) {
-        if (incremented) {
-          setProject(prev => ({
-            ...prev,
-            downloadCount: (prev.downloadCount || 0) + 1
-          }));
-        }
-
-        if (result.data.url) {
-          const link = document.createElement("a");
-          link.href = result.data.url;
-          link.target = "_self";
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-
-          toast.success("Download started!", { id: toastId });
-
-          logEvent(analytics, 'project_download', {
-            id: project.id,
-            title: project.title
-          });
-        }
-      } else {
-        toast.error("Secure download URL not available.", { id: toastId });
+      const trackInteractionFn = httpsCallable(functions, 'trackProjectInteraction');
+      const result = await trackInteractionFn({ projectId: id, type: 'githubClick' });
+      if (result.data.success) {
+        setProject(prev => ({ ...prev, githubClicks: (prev.githubClicks || 0) + 1 }));
       }
     } catch (error) {
-      if (import.meta.env.DEV) {
-        errorLog("Secure Download Failed:", error);
-      }
-      if (error.code === "functions/resource-exhausted") {
-        toast.error("Rate Limit Exceeded. Please wait a minute.", { id: toastId });
-      } else {
-        toast.error("Download failed: " + error.message, { id: toastId });
-      }
+      errorLog("GitHub Click Tracking Error:", error);
     } finally {
-      setDownloading(false);
+      setGithubLoading(false);
+      window.open(githubUrl, "_blank", "noopener,noreferrer");
     }
   };
 
@@ -378,7 +325,7 @@ export default function ProjectDetails() {
                   </h1>
                   <div className="flex flex-wrap items-center gap-6 text-gray-500 text-sm font-bold">
                     <div className="flex items-center gap-2"><Eye className="w-4 h-4" /> {project.views || 0} <span className="text-gray-600 font-medium">Views</span></div>
-                    <div className="flex items-center gap-2"><Download className="w-4 h-4" /> {project.downloadCount || 0} <span className="text-gray-600 font-medium">Downloads</span></div>
+                    <div className="flex items-center gap-2"><Download className="w-4 h-4" /> {project.githubClicks || 0} <span className="text-gray-600 font-medium">GitHub Clicks</span></div>
                     <div className="flex items-center gap-2"><Star className="w-4 h-4" /> {isStarred ? "Starred" : "Favorite"}</div>
                   </div>
                 </div>
@@ -401,25 +348,14 @@ export default function ProjectDetails() {
 
             {/* --- PRIMARY ACTIONS BAR --- */}
             <div className="grid grid-cols-1 md:flex items-center gap-4 mb-14">
-              {user && project.githubUrl ? (
-                <a
-                  href={project.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 md:flex-none flex items-center justify-center gap-4 px-8 py-5 md:py-6 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-lg md:text-xl rounded-[2rem] shadow-2xl shadow-purple-500/20 transition-all transform hover:-translate-y-1 group border border-purple-500/50"
+              {user && project.githubUrl && (
+                <button
+                  onClick={(e) => handleProjectClick(e, project.githubUrl)}
+                  className={`flex-1 md:flex-none flex items-center justify-center gap-4 px-8 py-5 md:py-6 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-lg md:text-xl rounded-[2rem] shadow-2xl shadow-purple-500/20 transition-all transform hover:-translate-y-1 group border border-purple-500/50 ${githubLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <Github className="w-7 h-7" />
-                  View on GitHub
-                  <ExternalLink className="w-5 h-5 opacity-0 group-hover:opacity-100 transition-all group-hover:translate-x-1" />
-                </a>
-              ) : user && (project.zipPath || project.filePath || project.zipUrl || project.zipURL || project.fileURL) && (
-                <button
-                  onClick={handleDownloadProject}
-                  disabled={downloading}
-                  className="flex-1 md:flex-none flex items-center justify-center gap-4 px-8 py-5 md:py-6 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-lg md:text-xl rounded-[2rem] shadow-2xl shadow-purple-500/20 transition-all transform hover:-translate-y-1 border border-purple-500/50"
-                >
-                  <Download className="w-7 h-7" />
-                  {downloading ? "Processing..." : "Download Project (ZIP)"}
+                  {githubLoading ? "Redirecting..." : "Get from GitHub"}
+                  {!githubLoading && <ExternalLink className="w-5 h-5 opacity-0 group-hover:opacity-100 transition-all group-hover:translate-x-1" />}
                 </button>
               )}
 
@@ -434,18 +370,6 @@ export default function ProjectDetails() {
                   Live Demo
                   <ExternalLink className="w-5 h-5 opacity-50 group-hover:opacity-100 transition-all" />
                 </a>
-              )}
-
-              {user && project.githubUrl && project.filePath && (
-                <button
-                  onClick={handleDownloadProject}
-                  disabled={downloading}
-                  className="flex items-center gap-2 px-6 py-5 md:py-6 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 rounded-[2rem] transition-all text-base font-bold group shadow-xl"
-                  title="Download ZIP for offline use"
-                >
-                  <Download className="w-5 h-5" />
-                  {downloading ? "..." : "ZIP"}
-                </button>
               )}
             </div>
 
@@ -471,30 +395,6 @@ export default function ProjectDetails() {
               </div>
             )}
 
-            {/* Email Verification Banner (if needed) */}
-            {user && role !== 'admin' && !user.emailVerified && (
-              <div className="mb-8 p-6 bg-yellow-500/10 border border-yellow-500/20 rounded-[2rem] flex items-start gap-5 animate-pulse">
-                <AlertCircle className="w-6 h-6 text-yellow-500 shrink-0 mt-1" />
-                <div>
-                  <p className="font-bold text-yellow-500 mb-1">Verify your email to enable downloads</p>
-                  <p className="text-yellow-500/70 text-sm mb-3 italic">Some professional resources require a verified account.</p>
-                  <button
-                    onClick={async () => {
-                      const toastId = toast.loading("Sending verification email...");
-                      try {
-                        await sendEmailVerification(user);
-                        toast.success("Verification email resent!", { id: toastId });
-                      } catch (err) {
-                        toast.error("Error: " + err.message, { id: toastId });
-                      }
-                    }}
-                    className="text-xs font-black uppercase tracking-widest border-b border-yellow-500/30 hover:text-yellow-400 transition-colors"
-                  >
-                    Resend Verification
-                  </button>
-                </div>
-              </div>
-            )}
 
             {/* --- RESTRICTED CONTENT AREA --- */}
             <div className="relative">
@@ -521,31 +421,6 @@ export default function ProjectDetails() {
                       </div>
                     </button>
                   )}
-
-                  {/* GitHub Mini Info Card */}
-                  {project.githubUrl && (
-                    <div className="mt-10 p-6 bg-black/40 border border-white/5 rounded-3xl flex items-center justify-between group/repo">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10 group-hover/repo:border-purple-500/50 transition-colors">
-                          <Github className="w-6 h-6 text-gray-400 group-hover/repo:text-white transition-colors" />
-                        </div>
-                        <div>
-                          <p className="text-[10px] uppercase tracking-widest text-gray-500 font-bold mb-1">Source Code</p>
-                          <p className="text-lg font-black text-white group-hover/repo:text-purple-400 transition-colors truncate">
-                            {getRepoName(project.githubUrl) || "GitHub Repository"}
-                          </p>
-                        </div>
-                      </div>
-                      <a
-                        href={project.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center border border-white/5 hover:border-purple-500/30 hover:bg-white/10 transition-all"
-                      >
-                        <ExternalLink className="w-4 h-4 text-gray-500" />
-                      </a>
-                    </div>
-                  )}
                 </div>
 
                 {/* Dynamic Installation Card */}
@@ -566,7 +441,7 @@ export default function ProjectDetails() {
                     </div>
 
                     <div className="p-8 space-y-8">
-                      {project.githubUrl ? (
+                      {user && project.githubUrl ? (
                         <div className="space-y-6">
                           <div className="group/step">
                             <div className="flex items-center gap-4 mb-3">
@@ -640,15 +515,11 @@ export default function ProjectDetails() {
                               <Info className="w-5 h-5 text-blue-400" />
                             </div>
                             <div>
-                              <p className="font-bold text-gray-200">ZIP Installation</p>
-                              <p className="text-xs text-gray-500">Manual setup instructions</p>
+                              <p className="font-bold text-gray-200">GitHub Content</p>
+                              <p className="text-xs text-gray-500">Source code access</p>
                             </div>
                           </div>
-                          <ol className="list-decimal list-inside space-y-4 text-gray-300 text-sm font-medium">
-                            <li className="p-4 bg-white/[0.02] border border-white/5 rounded-2xl">Download and extract the <span className="text-purple-400 font-black">ZIP folder</span>.</li>
-                            <li className="p-4 bg-white/[0.02] border border-white/5 rounded-2xl">Open the folder in <span className="text-purple-400 font-black">VS Code</span>.</li>
-                            <li className="p-4 bg-white/[0.02] border border-white/5 rounded-2xl">Right-click <span className="text-green-400 font-mono">index.html</span> and select <span className="text-blue-400 font-bold">"Open with Live Server"</span>.</li>
-                          </ol>
+                          <p className="text-gray-400 text-sm italic">Access the repository to view the full source code and documentation.</p>
                         </div>
                       )}
                     </div>
@@ -665,7 +536,7 @@ export default function ProjectDetails() {
               {/* AUTH OVERLAY */}
               {!user && (
                 <div className="absolute inset-0 flex items-center justify-center z-10 px-4">
-                  <div className="bg-[#1a1033]/90 backdrop-blur-2xl p-8 rounded-3xl shadow-2xl text-center border border-purple-500/30 w-full max-w-sm sticky top-1/2 -translate-y-1/2 shadow-[0_0_100px_rgba(139,92,246,0.15)]">
+                  <div className="bg-[#1a1033]/90 backdrop-blur-2xl p-8 rounded-3xl text-center border border-purple-500/30 w-full max-w-sm sticky top-1/2 -translate-y-1/2 shadow-[0_0_100px_rgba(139,92,246,0.15)]">
                     <div className="w-16 h-16 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-6 border border-purple-500/30">
                       <Lock className="w-8 h-8 text-purple-400" />
                     </div>

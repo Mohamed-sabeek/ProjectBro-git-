@@ -29,7 +29,7 @@ export default function Privacy() {
                     <div className="space-y-4">
                         <ul className="space-y-3 text-gray-300 text-lg leading-relaxed list-disc list-inside">
                             <li><span className="font-semibold text-white">Account Data:</span> We collect your name and email address during registration to establish your profile.</li>
-                            <li><span className="font-semibold text-white">Platform Metrics:</span> We record project views and download activities to help us monitor usage and maintain platform integrity.</li>
+                            <li><span className="font-semibold text-white">Platform Metrics:</span> We record project views and GitHub interaction activities to help us monitor usage and maintain platform integrity.</li>
                             <li><span className="font-semibold text-white">Submission Content:</span> When you upload a project, we temporarily store the source code, screenshots, and metadata, linking them to your account for the moderation process.</li>
                         </ul>
                         <div className="p-4 bg-white/5 border border-white/5 rounded-xl flex items-start gap-3 mt-4">
@@ -80,7 +80,7 @@ export default function Privacy() {
                     <ul className="space-y-3 text-gray-300 text-lg leading-relaxed list-disc list-inside">
                         <li><span className="font-semibold text-white">Your Ownership:</span> You retain all underlying intellectual property rights and title to the original projects and assets you choose to upload.</li>
                         <li><span className="font-semibold text-white">Platform License:</span> By uploading a project, you grant ProjectBro a limited, non-exclusive license to host, format, and display your project within our platform for academic and reference purposes.</li>
-                        <li><span className="font-semibold text-white">Usage Expectations:</span> The projects downloaded from this platform are intended for personal learning. Commercial resale of community-uploaded assets without the original owner’s permission is prohibited.</li>
+                        <li><span className="font-semibold text-white">Usage Expectations:</span> The projects accessed from this platform are intended for personal learning. Commercial resale of community-uploaded assets without the original owner’s permission is prohibited.</li>
                     </ul>
                 </section>
 
@@ -120,7 +120,7 @@ export default function Privacy() {
                     </p>
                     <ul className="space-y-2 text-gray-300 list-disc list-inside">
                         <li>Automated scraping or bulk data extraction.</li>
-                        <li>Attempts to bypass authentication or download restrictions.</li>
+                        <li>Attempts to bypass authentication or access restrictions.</li>
                         <li>Uploading potentially harmful software, such as projects containing malicious payloads.</li>
                     </ul>
                 </section>

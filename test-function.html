@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test trackProjectInteraction</title>
+</head>
+<body>
+    <h1>Test Cloud Function</h1>
+    <button id="testBtn">Test View Tracking</button>
+    <button id="testClickBtn">Test Click Tracking</button>
+    <pre id="result"></pre>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+        import { getAuth, signInWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+        import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-functions.js';
+
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_AUTH_DOMAIN",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_STORAGE_BUCKET",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const functions = getFunctions(app, 'us-central1');
+
+        const resultEl = document.getElementById('result');
+
+        // Login first (replace with your test user credentials)
+        const email = prompt("Enter email:");
+        const password = prompt("Enter password:");
+        
+        signInWithEmailAndPassword(auth, email, password)
+            .then(() => {
+                resultEl.textContent = "Logged in successfully!\n";
+            })
+            .catch(err => {
+                resultEl.textContent = "Login failed: " + err.message;
+            });
+
+        document.getElementById('testBtn').addEventListener('click', async () => {
+            try {
+                resultEl.textContent = "Calling function...\n";
+                const trackFn = httpsCallable(functions, 'trackProjectInteraction');
+                const result = await trackFn({ 
+                    projectId: "YOUR_PROJECT_ID_HERE", 
+                    type: 'view' 
+                });
+                resultEl.textContent += JSON.stringify(result.data, null, 2);
+            } catch (error) {
+                resultEl.textContent += "Error: " + error.message + "\n" + error.code;
+            }
+        });
+
+        document.getElementById('testClickBtn').addEventListener('click', async () => {
+            try {
+                resultEl.textContent = "Calling function...\n";
+                const trackFn = httpsCallable(functions, 'trackProjectInteraction');
+                const result = await trackFn({ 
+                    projectId: "YOUR_PROJECT_ID_HERE", 
+                    type: 'click' 
+                });
+                resultEl.textContent += JSON.stringify(result.data, null, 2);
+            } catch (error) {
+                resultEl.textContent += "Error: " + error.message + "\n" + error.code;
+            }
+        });
+    </script>
+</body>
+</html>

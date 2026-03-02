@@ -12,7 +12,6 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [role, setRole] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [verificationRequired, setVerificationRequired] = useState(false);
 
     const refreshUser = async () => {
         if (!auth.currentUser) return;
@@ -22,12 +21,6 @@ export const AuthProvider = ({ children }) => {
             const refreshedUser = auth.currentUser;
             setUser({ ...refreshedUser }); // Trigger state update with spread
 
-            // Re-evaluate verification requirement
-            if (role === 'admin' && !refreshedUser.emailVerified) {
-                setVerificationRequired(true);
-            } else {
-                setVerificationRequired(false);
-            }
             debugLog(`User refreshed. emailVerified: ${refreshedUser.emailVerified}`);
         } catch (error) {
             errorLog("Error refreshing user:", error);
@@ -66,19 +59,10 @@ export const AuthProvider = ({ children }) => {
                 } else {
                     setRole(currentRole);
                 }
-
-                // Logic: Admin must be verified. Regular users (for now) don't have this wall.
-                if (currentRole === 'admin' && !firebaseUser.emailVerified) {
-                    debugLog("Admin detected but email is NOT verified. Setting verificationRequired: true");
-                    setVerificationRequired(true);
-                } else {
-                    setVerificationRequired(false);
-                }
             } else {
                 debugLog("User is logged out.");
                 setUser(null);
                 setRole(null);
-                setVerificationRequired(false);
                 // Clear all cached roles on logout
                 Object.keys(sessionStorage)
                     .filter(key => key.startsWith("role_"))
@@ -93,7 +77,7 @@ export const AuthProvider = ({ children }) => {
     }, []);
 
     return (
-        <AuthContext.Provider value={{ user, role, loading, verificationRequired, refreshUser }}>
+        <AuthContext.Provider value={{ user, role, loading, refreshUser }}>
             {children}
         </AuthContext.Provider>
     );

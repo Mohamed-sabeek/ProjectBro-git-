@@ -73,38 +73,6 @@ export default function UserProjectDetail() {
     };
 
     // --- Secure Download Handler ---
-    const handleDownloadZip = async () => {
-        if (downloading) return;
-
-        setDownloading(true);
-        const toastId = toast.loading("Preparing secure download...");
-
-        try {
-            const secureDownloadFn = httpsCallable(functions, 'secureDownload');
-            const result = await secureDownloadFn({ projectId: id });
-
-            if (result.data.success && result.data.url) {
-                const link = document.createElement("a");
-                link.href = result.data.url;
-                link.target = "_self";
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                toast.success("Download started!", { id: toastId });
-            } else {
-                throw new Error(result.data.message || "Failed to get download URL");
-            }
-        } catch (error) {
-            console.error("Download error:", error);
-            if (error.code === 'functions/permission-denied') {
-                toast.error("Please verify your email to download files.", { id: toastId });
-            } else {
-                toast.error("Download failed: " + error.message, { id: toastId });
-            }
-        } finally {
-            setDownloading(false);
-        }
-    };
 
     if (loading) {
         return (
@@ -247,33 +215,13 @@ export default function UserProjectDetail() {
 
                     {/* Right Column: Sidebar Actions */}
                     <div className="space-y-8">
-                        {/* Resource Links - ZIP Hidden if Rejected */}
+                        {/* Resource Links - Hidden if Rejected */}
                         <section className="bg-[#131313] border border-white/5 rounded-[2.5rem] p-8 shadow-2xl">
                             <h2 className="text-lg font-bold mb-6 text-white/90">Resources</h2>
                             <div className="space-y-4">
-                                {project.status === 'rejected' ? (
+                                {project.status === 'rejected' && (
                                     <div className="flex items-center gap-3 w-full p-4 bg-red-500/5 text-red-400/50 border border-red-500/10 rounded-2xl cursor-not-allowed font-bold text-sm">
-                                        <XCircle className="w-5 h-5" /> ZIP Unavailable
-                                    </div>
-                                ) : project.zipUrl || project.zipURL || project.fileURL ? (
-                                    <button
-                                        onClick={handleDownloadZip}
-                                        disabled={downloading}
-                                        className="flex items-center justify-between w-full p-4 bg-purple-600/10 hover:bg-purple-600/20 text-purple-400 border border-purple-500/20 rounded-2xl transition-all group disabled:opacity-50 disabled:cursor-not-allowed"
-                                    >
-                                        <div className="flex items-center gap-3 font-bold text-sm">
-                                            {downloading ? (
-                                                <div className="w-5 h-5 border-2 border-purple-500 border-t-transparent animate-spin rounded-full"></div>
-                                            ) : (
-                                                <Download className="w-5 h-5" />
-                                            )}
-                                            Source Code (ZIP)
-                                        </div>
-                                        <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                                    </button>
-                                ) : (
-                                    <div className="flex items-center gap-3 w-full p-4 bg-white/5 text-gray-600 border border-white/5 rounded-2xl cursor-not-allowed opacity-50 font-bold text-sm">
-                                        <Download className="w-5 h-5" /> ZIP Missing
+                                        <XCircle className="w-5 h-5" /> Submision Rejected
                                     </div>
                                 )}
 
@@ -315,7 +263,7 @@ export default function UserProjectDetail() {
                                             <div className="flex items-center gap-2 font-black uppercase tracking-wider">
                                                 <CheckCircle2 className="w-5 h-5" /> Success!
                                             </div>
-                                            <p className="italic">Your project has been successfully added to our community gallery! Others can now discover and download your work.</p>
+                                            <p className="italic">Your project has been successfully added to our community gallery! Others can now discover and access your work via GitHub.</p>
                                         </div>
                                     ) : (
                                         <div className="p-5 bg-green-500/10 border border-green-500/20 rounded-2xl text-green-400 flex flex-col gap-3">

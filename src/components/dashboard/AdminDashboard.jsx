@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LineChart, Line, CartesianGrid } from 'recharts';
-import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User, Shield, Users, ChevronLeft, ChevronRight, Github, Globe, CheckCircle2, XCircle, Image } from 'lucide-react';
+import { Package, Eye, Download, Trophy, Star, Clock, Plus, Search, X, Trash2, Edit2, FileText, Upload, User, Shield, Users, ChevronLeft, ChevronRight, Github, Globe, CheckCircle2, XCircle, Image, Filter, ChevronDown } from 'lucide-react';
 import { httpsCallable } from "firebase/functions";
 import { collection, query, orderBy, limit, getDocs, where, onSnapshot, doc, addDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { functions, db } from "../../firebase";
@@ -12,6 +12,7 @@ export default function AdminDashboard({
     adminProjects,
     chartData,
     downloadStats,
+    githubClicksStats,
     searchTerm,
     setSearchTerm,
     openCreateModal,
@@ -29,40 +30,17 @@ export default function AdminDashboard({
     handleModalSubmit,
     uploading,
     AVAILABLE_LANGUAGES,
-    editingProject,
+    editingProject
 }) {
     const navigate = useNavigate();
+    const [sourceFilter, setSourceFilter] = useState("all");
 
     // --- Unverified Users State ---
     const [unverifiedUsers, setUnverifiedUsers] = useState([]);
     const [loadingUnverified, setLoadingUnverified] = useState(false);
     const [showUnverifiedModal, setShowUnverifiedModal] = useState(false);
 
-    // --- Most Downloads State ---
-    const [mostDownloaded, setMostDownloaded] = useState(null);
-    const [mostDownloadedLoading, setMostDownloadedLoading] = useState(true);
 
-    const fetchMostDownloaded = async () => {
-        setMostDownloadedLoading(true);
-        try {
-            const q = query(
-                collection(db, "projects"),
-                orderBy("downloadCount", "desc"),
-                limit(1)
-            );
-            const querySnapshot = await getDocs(q);
-            if (!querySnapshot.empty) {
-                const projectDoc = querySnapshot.docs[0];
-                setMostDownloaded({ id: projectDoc.id, ...projectDoc.data() });
-            } else {
-                setMostDownloaded(null);
-            }
-        } catch (error) {
-            console.error("Error fetching most downloaded project:", error);
-        } finally {
-            setMostDownloadedLoading(false);
-        }
-    };
 
     // --- Project Submissions State ---
     const [pendingSubmissions, setPendingSubmissions] = useState([]);
@@ -78,8 +56,6 @@ export default function AdminDashboard({
     }, [isModalOpen, showUnverifiedModal]);
 
     useEffect(() => {
-        fetchMostDownloaded();
-
         // Real-time listener for pending submissions
         const q = query(
             collection(db, "projectSubmissions"),
@@ -124,10 +100,39 @@ export default function AdminDashboard({
         }
     };
 
-    const filteredProjects = adminProjects.filter(p =>
-        p.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (p.category && p.category.toLowerCase().includes(searchTerm.toLowerCase()))
-    );
+    const filteredProjects = adminProjects.filter(p => {
+        const matchesSearch = p.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (p.category && p.category.toLowerCase().includes(searchTerm.toLowerCase()));
+        const matchesSource = sourceFilter === 'all' ||
+            (sourceFilter === 'user' && p.sourceType === 'user') ||
+            (sourceFilter === 'projectbro' && p.sourceType !== 'user');
+        return matchesSearch && matchesSource;
+    }).sort((a, b) => {
+        if (!searchTerm) return 0;
+
+        const term = searchTerm.toLowerCase();
+        const aTitle = (a.title || "").toLowerCase();
+        const bTitle = (b.title || "").toLowerCase();
+
+        // Exact match
+        if (aTitle === term && bTitle !== term) return -1;
+        if (bTitle === term && aTitle !== term) return 1;
+
+        // Starts with
+        const aStarts = aTitle.startsWith(term);
+        const bStarts = bTitle.startsWith(term);
+
+        if (aStarts && !bStarts) return -1;
+        if (bStarts && !aStarts) return 1;
+
+        return 0;
+    });
+
+    const mergedTrendData = downloadStats.map((item, i) => ({
+        date: item.date,
+        views: item.count,
+        githubClicks: githubClicksStats ? githubClicksStats[i]?.count || 0 : 0
+    }));
 
     return (
         <div className="min-h-screen bg-[#0a0a0a] text-white p-6 md:p-10 relative">
@@ -160,9 +165,9 @@ export default function AdminDashboard({
                         <p className="text-4xl font-bold text-blue-400">{stats.totalViews}</p>
                     </div>
                     <div className="bg-[#131313] border border-white/5 p-6 rounded-2xl shadow-lg relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Download className="w-16 h-16 text-green-500" /></div>
-                        <h3 className="text-gray-400 text-sm font-medium uppercase tracking-wider mb-2 flex items-center gap-2"><Download className="w-4 h-4" /> Downloads</h3>
-                        <p className="text-4xl font-bold text-green-400">{stats.totalDownloads}</p>
+                        <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Github className="w-16 h-16 text-green-500" /></div>
+                        <h3 className="text-gray-400 text-sm font-medium uppercase tracking-wider mb-2 flex items-center gap-2"><Download className="w-4 h-4" /> GitHub Clicks</h3>
+                        <p className="text-4xl font-bold text-green-400">{stats.totalGithubClicks}</p>
                     </div>
                     <div className="bg-[#131313] border border-white/5 p-6 rounded-2xl shadow-lg relative overflow-hidden group">
                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Trophy className="w-16 h-16 text-yellow-500" /></div>
@@ -171,9 +176,9 @@ export default function AdminDashboard({
                     </div>
                     <div className="bg-[#131313] border border-white/5 p-6 rounded-2xl shadow-lg relative overflow-hidden group">
                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Trophy className="w-16 h-16 text-emerald-500" /></div>
-                        <h3 className="text-gray-400 text-sm font-medium uppercase tracking-wider mb-2 flex items-center gap-2"><Trophy className="w-4 h-4" /> Most Downloads</h3>
-                        <p className="text-xl font-bold text-emerald-400 truncate" title={mostDownloaded?.title}>
-                            {mostDownloadedLoading ? "Loading..." : (mostDownloaded?.title || "N/A")}
+                        <h3 className="text-gray-400 text-sm font-medium uppercase tracking-wider mb-2 flex items-center gap-2"><Trophy className="w-4 h-4" /> Most GitHub Clicks</h3>
+                        <p className="text-xl font-bold text-emerald-400 truncate" title={stats.mostDownloaded?.title}>
+                            {dataLoading ? "Loading..." : (stats.mostDownloaded?.title || "N/A")}
                         </p>
                     </div>
                     <div className="bg-[#131313] border border-white/5 p-6 rounded-2xl shadow-lg relative overflow-hidden group">
@@ -204,15 +209,20 @@ export default function AdminDashboard({
                     </div>
 
                     <div className="lg:col-span-3 bg-[#131313] border border-white/5 p-6 rounded-2xl shadow-lg mt-8">
-                        <h3 className="text-xl font-bold mb-6 text-gray-200">Download Trends (Last 7 Days)</h3>
+                        <h3 className="text-xl font-bold mb-6 text-gray-200">Trends (Last 7 Days)</h3>
+                        <div className="flex gap-4 mb-4">
+                            <span className="text-xs flex items-center gap-1.5 font-bold text-blue-400 bg-blue-500/10 px-2 py-1 rounded-md"><Eye className="w-3.5 h-3.5" /> Views</span>
+                            <span className="text-xs flex items-center gap-1.5 font-bold text-purple-400 bg-purple-500/10 px-2 py-1 rounded-md"><Github className="w-3.5 h-3.5" /> GitHub Clicks</span>
+                        </div>
                         <div className="h-[300px] w-full">
                             <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={downloadStats}>
+                                <LineChart data={mergedTrendData}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                                     <XAxis dataKey="date" stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} />
-                                    <YAxis stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, 'dataMax + 1']} tickCount={5} />
+                                    <YAxis stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, 'auto']} tickCount={5} />
                                     <Tooltip contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px', color: '#fff' }} />
-                                    <Line type="monotone" dataKey="count" stroke="#10b981" strokeWidth={3} dot={{ r: 4, fill: '#10b981' }} activeDot={{ r: 8 }} />
+                                    <Line type="monotone" dataKey="views" name="Views" stroke="#60a5fa" strokeWidth={2} dot={{ r: 3, fill: '#60a5fa' }} />
+                                    <Line type="monotone" dataKey="githubClicks" name="GitHub Clicks" stroke="#c084fc" strokeWidth={3} dot={{ r: 4, fill: '#c084fc' }} activeDot={{ r: 8 }} />
                                 </LineChart>
                             </ResponsiveContainer>
                         </div>
@@ -361,103 +371,115 @@ export default function AdminDashboard({
                 </div>
 
                 {/* Project List */}
-                <div className="bg-[#131313] border border-white/5 rounded-2xl shadow-lg overflow-hidden">
-                    <div className="p-6 border-b border-white/5 flex flex-col md:flex-row justify-between items-center gap-4">
-                        <h3 className="text-xl font-bold">Manage Projects</h3>
-                        <div className="relative w-full md:w-64">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                            <input
-                                type="text"
-                                placeholder="Search..."
-                                className="bg-black/30 border border-white/10 rounded-lg pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-purple-500 w-full"
-                                value={searchTerm}
-                                onChange={e => setSearchTerm(e.target.value)}
-                            />
+                <div className="mb-10">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8 border-b border-white/5 pb-6">
+                        <div className="flex items-center gap-3">
+                            <h2 className="text-2xl font-bold text-white">Manage Projects</h2>
                         </div>
-                    </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left">
-                            <thead className="bg-white/5 text-gray-400 text-xs uppercase tracking-wider">
-                                <tr>
-                                    <th className="px-6 py-4 font-semibold">Title</th>
-                                    <th className="px-6 py-4 font-semibold">Category</th>
-                                    <th className="px-6 py-4 font-semibold">Stats</th>
-                                    <th className="px-6 py-4 font-semibold text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-white/5">
-                                {filteredProjects.map(project => (
-                                    <tr key={project.id} className="hover:bg-white/5 transition-colors">
-                                        <td className="px-6 py-4">
-                                            <div className="flex items-center gap-3">
-                                                <div className="flex flex-col">
-                                                    <div className="font-medium text-white flex items-center gap-2">
-                                                        {project.title}
-                                                        {project.sourceType === "user" && (
-                                                            <span className="text-[8px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-full uppercase font-black tracking-tighter">User</span>
-                                                        )}
-                                                    </div>
-                                                    <div className="text-[10px] text-gray-500 flex items-center gap-2 mt-1">
-                                                        <Clock className="w-3 h-3" />
-                                                        {project.createdAt?.seconds ? new Date(project.createdAt.seconds * 1000).toLocaleDateString() : "N/A"}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <div className="flex flex-col gap-1.5">
-                                                <span className="bg-purple-500/10 text-purple-300 text-[10px] font-bold px-2 py-0.5 rounded-md border border-purple-500/10 w-fit">{project.category}</span>
-                                                <div className="flex gap-2">
-                                                    {project.githubUrl && <Github className="w-3.5 h-3.5 text-gray-400" title="GitHub Linked" />}
-                                                    {project.liveDemoUrl && <Globe className="w-3.5 h-3.5 text-blue-400" title="Live Demo Linked" />}
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 text-sm text-gray-400">
-                                            <div className="flex gap-4">
-                                                <div className="flex flex-col">
-                                                    <span className="text-[10px] text-gray-500 uppercase font-bold mb-0.5">Views</span>
-                                                    <span className="flex items-center gap-1.5 text-blue-400 font-mono"><Eye className="w-3 h-3" /> {project.views || 0}</span>
-                                                </div>
-                                                <div className="flex flex-col">
-                                                    <span className="text-[10px] text-gray-500 uppercase font-bold mb-0.5">DPs</span>
-                                                    <span className="flex items-center gap-1.5 text-green-400 font-mono"><Download className="w-3 h-3" /> {project.downloadCount || 0}</span>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <button
-                                                    onClick={() => navigate(`/project/${project.id}`)}
-                                                    className="bg-green-500/10 hover:bg-green-500/20 text-green-400 px-3 py-1.5 rounded-lg text-xs font-black transition-all border border-green-500/20"
-                                                >
-                                                    VIEW
-                                                </button>
-                                                <button onClick={() => openEditModal(project)} className="p-2 text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors" title="Edit"><Edit2 className="w-4 h-4" /></button>
-                                                <button onClick={() => handleDelete(project)} className="p-2 text-red-400 hover:bg-red-500/10 rounded-lg transition-colors" title="Delete"><Trash2 className="w-4 h-4" /></button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                                {filteredProjects.length === 0 && (
-                                    <tr><td colSpan="4" className="text-center py-8 text-gray-500 italic">No matching projects found.</td></tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {/* Load More Button */}
-                {hasMore && !dataLoading && (
-                    <div className="flex justify-center mt-6 pb-6">
+
                         <button
-                            onClick={() => fetchAdminData(true)}
-                            disabled={isMoreLoading}
-                            className={`bg-[#131313] hover:bg-[#1a1a1a] text-gray-300 border border-white/10 font-bold py-3 px-8 rounded-full shadow-lg transition duration-300 hover:text-white hover:border-purple-500/50 ${isMoreLoading ? "opacity-50 cursor-not-allowed" : ""}`}
+                            onClick={() => navigate('/admin/projects-history')}
+                            className="flex items-center gap-2 px-6 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm font-bold text-gray-300 transition-all group"
                         >
-                            {isMoreLoading ? "Loading..." : "Load More Projects"}
+                            <Eye className="w-4 h-4 group-hover:text-blue-400 transition-colors" />
+                            View All Projects
                         </button>
                     </div>
-                )}
+
+                    <div className="bg-[#131313] border border-white/5 rounded-2xl shadow-lg overflow-hidden">
+                        <div className="p-6 border-b border-white/5 flex flex-col md:flex-row justify-between items-center gap-4 bg-[#131313]">
+                            {/* Search */}
+                            <div className="relative w-full md:w-64">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                                <input
+                                    type="text"
+                                    placeholder="Search..."
+                                    className="bg-black/30 border border-white/10 rounded-lg pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-purple-500 w-full"
+                                    value={searchTerm}
+                                    onChange={e => setSearchTerm(e.target.value)}
+                                />
+                            </div>
+                            {/* Source Filter Dropdown */}
+                            <div className="relative w-full md:w-48 ml-auto group">
+                                <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-hover:text-purple-400 transition-colors pointer-events-none" />
+                                <select
+                                    className="w-full bg-black/30 hover:bg-white/5 border border-white/10 hover:border-white/20 rounded-lg pl-10 pr-8 py-2.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-purple-500 appearance-none transition-all cursor-pointer [&>option]:bg-[#1a1a1a] [&>option]:text-gray-200"
+                                    value={sourceFilter}
+                                    onChange={(e) => setSourceFilter(e.target.value)}
+                                >
+                                    <option value="all">All Sources</option>
+                                    <option value="user">By Users</option>
+                                    <option value="projectbro">By ProjectBro</option>
+                                </select>
+                                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-hover:text-purple-400 transition-colors pointer-events-none" />
+                            </div>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left">
+                                <thead className="bg-white/5 text-gray-400 text-xs uppercase tracking-wider">
+                                    <tr>
+                                        <th className="px-6 py-4 font-semibold">Title</th>
+                                        <th className="px-6 py-4 font-semibold">Category</th>
+                                        <th className="px-6 py-4 font-semibold">Stats</th>
+                                        <th className="px-6 py-4 font-semibold text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/5">
+                                    {filteredProjects.map(project => (
+                                        <tr key={project.id} className="hover:bg-white/5 transition-colors">
+                                            <td className="px-6 py-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="flex flex-col">
+                                                        <div className="font-medium text-white flex items-center gap-2">
+                                                            {project.title}
+                                                            {project.sourceType === "user" && (
+                                                                <span className="text-[8px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-full uppercase font-black tracking-tighter">User</span>
+                                                            )}
+                                                        </div>
+                                                        <div className="text-[10px] text-gray-500 flex items-center gap-2 mt-1">
+                                                            <Clock className="w-3 h-3" />
+                                                            {project.createdAt?.seconds ? new Date(project.createdAt.seconds * 1000).toLocaleDateString() : "N/A"}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="flex flex-col gap-1.5">
+                                                    <span className="bg-purple-500/10 text-purple-300 text-[10px] font-bold px-2 py-0.5 rounded-md border border-purple-500/10 w-fit">{project.category}</span>
+                                                    <div className="flex gap-2">
+                                                        {project.githubUrl && <Github className="w-3.5 h-3.5 text-gray-400" title="GitHub Linked" />}
+                                                        {project.liveDemoUrl && <Globe className="w-3.5 h-3.5 text-blue-400" title="Live Demo Linked" />}
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 text-sm text-gray-400">
+                                                <div className="flex flex-col gap-1">
+                                                    <span className="flex items-center gap-1.5 text-blue-400 font-mono"><Eye className="w-3.5 h-3.5" /> {project.views || 0}</span>
+                                                    <span className="flex items-center gap-1.5 text-green-400 font-mono"><Github className="w-3.5 h-3.5" /> {project.githubClicks || 0}</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 text-right">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <button
+                                                        onClick={() => navigate(`/project/${project.id}`)}
+                                                        className="bg-green-500/10 hover:bg-green-500/20 text-green-400 px-3 py-1.5 rounded-lg text-xs font-black transition-all border border-green-500/20"
+                                                    >
+                                                        VIEW
+                                                    </button>
+                                                    <button onClick={() => openEditModal(project)} className="p-2 text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors" title="Edit"><Edit2 className="w-4 h-4" /></button>
+                                                    <button onClick={() => handleDelete(project)} className="p-2 text-red-400 hover:bg-red-500/10 rounded-lg transition-colors" title="Delete"><Trash2 className="w-4 h-4" /></button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {filteredProjects.length === 0 && (
+                                        <tr><td colSpan="4" className="text-center py-8 text-gray-500 italic">No matching projects found.</td></tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             {/* MODAL */}
@@ -618,80 +640,25 @@ export default function AdminDashboard({
 
 
 
-                                    {/* File Uploads (Offline ZIP) */}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                        <div className="space-y-4">
-                                            <label className="block text-gray-400 text-xs font-black uppercase tracking-widest">
-                                                Offline Download (Optional)
-                                            </label>
-                                            <div className="relative border-2 border-dashed border-white/5 rounded-[2rem] p-8 text-center hover:border-purple-500/50 transition-all group cursor-pointer flex flex-col items-center justify-center gap-4 bg-white/[0.02]">
-                                                <input type="file" accept=".zip,.rar,.7z" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={e => setModalForm({ ...modalForm, file: e.target.files[0] })} />
-                                                {modalForm.file ? (
-                                                    <div className="animate-in zoom-in duration-300 flex flex-col items-center">
-                                                        <CheckCircle2 className="w-10 h-10 text-green-500 mb-2" />
-                                                        <span className="font-bold text-sm text-gray-200">{modalForm.file.name}</span>
-                                                    </div>
-                                                ) : (
-                                                    <>
-                                                        <div className="p-4 bg-purple-500/10 rounded-2xl group-hover:bg-purple-500/20 transition-colors">
-                                                            <Upload className="w-8 h-8 text-purple-400" />
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-sm font-bold text-gray-300">Upload ZIP Portfolio (Max 20MB)</p>
-                                                            <p className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">For offline access</p>
-                                                        </div>
-                                                    </>
-                                                )}
+                                    {/* Visual Showcase (Max 5) */}
+                                    <div className="space-y-4">
+                                        <label className="block text-gray-400 text-xs font-black uppercase tracking-widest">Visual Showcase (Max 5)</label>
+                                        <div className="relative border-2 border-dashed border-white/5 rounded-[2rem] p-8 text-center hover:border-blue-500/50 transition-all group cursor-pointer flex flex-col items-center justify-center gap-4 bg-white/[0.02]">
+                                            <input type="file" multiple accept="image/*" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={e => setModalForm(prev => ({ ...prev, screenshots: [...prev.screenshots, ...Array.from(e.target.files)] }))} />
+                                            <div className="p-4 bg-blue-500/10 rounded-2xl group-hover:bg-blue-500/20 transition-colors">
+                                                <Plus className="w-8 h-8 text-blue-400" />
                                             </div>
-                                            {(editingProject?.fileName || editingProject?.filePath) && !modalForm.file && (
-                                                <div className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${modalForm.removeExistingFile ? 'bg-red-500/5 border-red-500/20 opacity-60' : 'bg-white/5 border-white/5'}`}>
-                                                    <div className="flex items-center gap-3">
-                                                        <FileText className={`w-5 h-5 ${modalForm.removeExistingFile ? 'text-red-400' : 'text-gray-500'}`} />
-                                                        <div className="flex flex-col">
-                                                            <div className="flex items-center gap-2">
-                                                                <span className="text-[10px] text-gray-600 font-black uppercase tracking-widest">Existing Archive</span>
-                                                                {modalForm.removeExistingFile && (
-                                                                    <span className="text-[8px] bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded-full font-black uppercase">To be deleted</span>
-                                                                )}
-                                                            </div>
-                                                            <span className={`text-xs truncate max-w-[150px] ${modalForm.removeExistingFile ? 'text-red-300 line-through' : 'text-gray-400'}`}>
-                                                                {editingProject?.fileName || "Project.zip"}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div className="flex items-center gap-3">
-                                                        <a href={editingProject.fileURL} target="_blank" rel="noopener noreferrer" className="text-[10px] font-black underline text-purple-500 hover:text-purple-400 transition-colors">Preview</a>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setModalForm({ ...modalForm, removeExistingFile: !modalForm.removeExistingFile })}
-                                                            className={`p-2 rounded-lg transition-all ${modalForm.removeExistingFile ? 'bg-red-500/20 text-red-400' : 'text-gray-500 hover:bg-red-500/10 hover:text-red-400'}`}
-                                                            title={modalForm.removeExistingFile ? "Keep existing file" : "Remove existing file"}
-                                                        >
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="space-y-4">
-                                            <label className="block text-gray-400 text-xs font-black uppercase tracking-widest">Visual Showcase (Max 5)</label>
-                                            <div className="relative border-2 border-dashed border-white/5 rounded-[2rem] p-8 text-center hover:border-blue-500/50 transition-all group cursor-pointer flex flex-col items-center justify-center gap-4 bg-white/[0.02]">
-                                                <input type="file" multiple accept="image/*" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={e => setModalForm(prev => ({ ...prev, screenshots: [...prev.screenshots, ...Array.from(e.target.files)] }))} />
-                                                <div className="p-4 bg-blue-500/10 rounded-2xl group-hover:bg-blue-500/20 transition-colors">
-                                                    <Plus className="w-8 h-8 text-blue-400" />
-                                                </div>
-                                                <div>
-                                                    <p className="text-sm font-bold text-gray-300">
-                                                        {modalForm.screenshots.length > 0 ? `${modalForm.screenshots.length} Images Selected` : "Drop Screenshots (Max 2MB/ea)"}
-                                                    </p>
-                                                    <p className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">High quality previews</p>
-                                                </div>
+                                            <div>
+                                                <p className="text-sm font-bold text-gray-300">
+                                                    {(modalForm.screenshots || []).length > 0 ? `${modalForm.screenshots.length} Images Selected` : "Drop Screenshots (Max 2MB/ea)"}
+                                                </p>
+                                                <p className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">High quality previews</p>
                                             </div>
                                         </div>
                                     </div>
 
                                     {/* Existing Screenshots */}
-                                    {modalForm.existingScreenshots.length > 0 && (
+                                    {(modalForm.existingScreenshots || []).length > 0 && (
                                         <div>
                                             <label className="block text-gray-400 mb-2 text-xs uppercase tracking-wider">Current Screenshots</label>
                                             <div className="flex flex-wrap gap-3">

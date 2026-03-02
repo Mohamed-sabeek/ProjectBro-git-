@@ -134,52 +134,18 @@ export default function AdminProjectDetail() {
     };
 
     const handlePublish = async () => {
-        if (!window.confirm("Publish this project to the gallery? It will use the same files as the submission.")) return;
+        if (!window.confirm("Mark this project as Published? This will notify the user that their project is now live.")) return;
         setProcessing(true);
-        const toastId = toast.loading("Publishing to gallery...");
+        const toastId = toast.loading("Publishing project...");
         try {
-            // 1. Create the project document in 'projects' collection
-            const projectsRef = collection(db, "projects");
-
-            // Reuse submission ID or let Firestore generate? 
-            // Better to use submission ID for traceability if possible, 
-            // but normally projects may have their own IDs. 
-            // For single-storage, we MUST use the same ID if paths are project-files/{id}.zip
-            // Actually Upload.jsx used submissionId.
-
-            const projectPayload = {
-                title: project.title,
-                description: project.description,
-                category: project.category,
-                academicLevel: project.academicLevel,
-                techStack: project.techStack,
-                githubUrl: project.githubUrl,
-                liveDemoUrl: project.liveDemoUrl,
-                zipUrl: project.zipUrl,
-                zipPath: project.zipPath || project.zipStoragePath || null,
-                screenshots: project.screenshots,
-                screenshotPaths: project.screenshotPaths || [],
-                submittedBy: project.submittedBy,
-                submittedByName: project.submittedByName,
-                submittedByEmail: project.submittedByEmail,
-                views: 0
-            };
-
             const publishProjectFn = httpsCallable(functions, 'publishProject');
-            const result = await publishProjectFn({
-                submissionId: id,
-                projectData: projectPayload
-            });
+            const result = await publishProjectFn({ submissionId: id });
 
             if (result.data.success) {
-                setProject(prev => ({ ...prev, isPublished: true, status: "published" }));
                 toast.success("Project published successfully!", { id: toastId });
-            } else {
-                throw new Error(result.data.message || "Failed to publish");
             }
-
         } catch (error) {
-            console.error("Publishing error:", error);
+            console.error("Publish error:", error);
             if (error.code === 'functions/permission-denied') {
                 toast.error("Permissions stale. Refreshing...", { id: toastId });
                 await auth.currentUser.getIdToken(true);
@@ -198,7 +164,7 @@ export default function AdminProjectDetail() {
             return;
         }
 
-        if (!window.confirm("Are you sure you want to REJECT this project? All uploaded files (ZIP and Screenshots) will be PERMANENTLY deleted. This cannot be undone.")) return;
+        if (!window.confirm("Are you sure you want to REJECT this project? All uploaded screenshots will be PERMANENTLY deleted. This cannot be undone.")) return;
 
         setProcessing(true);
         const toastId = toast.loading("Rejecting project and deleting files...");
@@ -307,32 +273,6 @@ export default function AdminProjectDetail() {
         setViewerContext({ images, index, open: true });
     };
 
-    const handleDownloadSource = async () => {
-        if (downloading) return;
-        setDownloading(true);
-        const toastId = toast.loading("Generating admin signed URL...");
-        try {
-            const secureDownloadFn = httpsCallable(functions, 'secureDownload');
-            const result = await secureDownloadFn({ projectId: id });
-            if (result.data.success && result.data.url) {
-                window.open(result.data.url, '_blank');
-                toast.success("Download started!", { id: toastId });
-            } else {
-                throw new Error(result.data.message || "Failed to get download URL");
-            }
-        } catch (error) {
-            console.error("Admin download error:", error);
-            if (error.code === 'functions/permission-denied') {
-                toast.error("Permissions stale. Refreshing...", { id: toastId });
-                await auth.currentUser.getIdToken(true);
-                toast.success("Permissions updated. Please try again.", { id: toastId });
-            } else {
-                toast.error("Download failed: " + error.message, { id: toastId });
-            }
-        } finally {
-            setDownloading(false);
-        }
-    };
 
     if (loading) {
         return (
@@ -375,15 +315,16 @@ export default function AdminProjectDetail() {
                                 ) : (
                                     <h1 className="text-4xl md:text-5xl font-black text-white">{project.title}</h1>
                                 )}
-                                <span className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest border transition-all duration-500 ${project.status === 'approved'
-                                    ? project.isPublished
+                                <span className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest border transition-all duration-500 ${
+                                    project.status === 'published' || (project.status === 'approved' && project.isPublished)
                                         ? 'bg-purple-500/20 text-purple-400 border-purple-500/30 shadow-[0_0_10px_rgba(168,85,247,0.1)]'
-                                        : 'bg-green-500/10 text-green-400 border-green-500/20'
-                                    : project.status === 'rejected'
-                                        ? 'bg-red-500/10 text-red-400 border-red-500/20'
-                                        : 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20'
+                                        : project.status === 'approved'
+                                            ? 'bg-green-500/10 text-green-400 border-green-500/20'
+                                            : project.status === 'rejected'
+                                                ? 'bg-red-500/10 text-red-400 border-red-500/20'
+                                                : 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20'
                                     }`}>
-                                    {project.status === 'pending' ? 'Under Review' : project.isPublished ? 'Published' : project.status}
+                                    {project.status === 'published' || (project.status === 'approved' && project.isPublished) ? 'Published' : project.status === 'pending' ? 'Under Review' : project.status}
                                 </span>
                             </div>
                             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-gray-500 font-medium">
@@ -620,27 +561,6 @@ export default function AdminProjectDetail() {
                         <section className="bg-[#131313] border border-white/5 rounded-[2.5rem] p-8 shadow-2xl">
                             <h2 className="text-lg font-bold mb-6 text-white/90">Resources</h2>
                             <div className="space-y-4">
-                                {project.zipUrl || project.fileURL || project.zipURL ? (
-                                    <button
-                                        onClick={handleDownloadSource}
-                                        disabled={downloading}
-                                        className="flex items-center justify-between w-full p-4 bg-purple-600/10 hover:bg-purple-600/20 text-purple-400 border border-purple-500/20 rounded-2xl transition-all group disabled:opacity-50"
-                                    >
-                                        <div className="flex items-center gap-3 font-bold text-sm">
-                                            {downloading ? (
-                                                <div className="w-5 h-5 border-2 border-purple-500 border-t-transparent animate-spin rounded-full"></div>
-                                            ) : (
-                                                <Download className="w-5 h-5" />
-                                            )}
-                                            Source Code (ZIP)
-                                        </div>
-                                        <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                                    </button>
-                                ) : (
-                                    <div className="flex items-center gap-3 w-full p-4 bg-white/5 text-gray-600 border border-white/5 rounded-2xl cursor-not-allowed opacity-50 font-bold text-sm">
-                                        <Download className="w-5 h-5" /> ZIP Missing
-                                    </div>
-                                )}
 
                                 {project.githubUrl || isEditing ? (
                                     <div className="space-y-2">
@@ -724,7 +644,7 @@ export default function AdminProjectDetail() {
                                         <XCircle className="w-5 h-5" /> Reject Submission
                                     </button>
                                 </div>
-                            ) : project.status === 'approved' ? (
+                            ) : project.status === 'approved' && !project.isPublished ? (
                                 <div className="space-y-6">
                                     <div className="p-6 bg-green-500/10 border border-green-500/20 rounded-[2rem] text-center">
                                         <div className="w-12 h-12 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -734,23 +654,21 @@ export default function AdminProjectDetail() {
                                         <p className="text-xs text-green-500/70">{formatDate(project.approvedAt)}</p>
                                     </div>
 
-                                    {!project.isPublished ? (
-                                        <button
-                                            onClick={handlePublish}
-                                            disabled={processing}
-                                            className="w-full py-4 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl font-black shadow-lg shadow-purple-500/20 transition-all flex items-center justify-center gap-2"
-                                        >
-                                            <Globe className="w-5 h-5" /> Mark as Published
-                                        </button>
-                                    ) : (
-                                        <div className="p-6 bg-purple-500/10 border border-purple-500/20 rounded-[2rem] text-center">
-                                            <div className="w-12 h-12 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                                                <Globe className="w-6 h-6 text-purple-400" />
-                                            </div>
-                                            <p className="text-purple-400 font-black mb-1">PUBLISHED TO GALLERY</p>
-                                            <p className="text-xs text-purple-500/70">{formatDate(project.publishedAt)}</p>
-                                        </div>
-                                    )}
+                                    <button
+                                        onClick={handlePublish}
+                                        disabled={processing}
+                                        className="w-full py-4 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl font-black shadow-lg shadow-purple-500/20 transition-all flex items-center justify-center gap-2"
+                                    >
+                                        <Globe className="w-5 h-5" /> Mark as Published
+                                    </button>
+                                </div>
+                            ) : project.status === 'published' || (project.status === 'approved' && project.isPublished) ? (
+                                <div className="p-6 bg-purple-500/10 border border-purple-500/20 rounded-[2rem] text-center">
+                                    <div className="w-12 h-12 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                                        <Globe className="w-6 h-6 text-purple-400" />
+                                    </div>
+                                    <p className="text-purple-400 font-black mb-1">PUBLISHED TO GALLERY</p>
+                                    <p className="text-xs text-purple-500/70">{project.publishedAt ? formatDate(project.publishedAt) : "Manually Published"}</p>
                                 </div>
                             ) : (
                                 <div className="space-y-4">
@@ -783,7 +701,7 @@ export default function AdminProjectDetail() {
                         <textarea
                             value={rejectionReason}
                             onChange={(e) => setRejectionReason(e.target.value)}
-                            placeholder="Reason for rejection (e.g., ZIP file corrupted, missing screenshots...)"
+                            placeholder="Reason for rejection (e.g., repository link broken, missing screenshots...)"
                             className="w-full h-40 bg-black/40 border border-white/10 rounded-2xl p-5 text-white focus:outline-none focus:border-red-500 transition-colors placeholder:text-gray-700 mb-6 resize-none italic"
                         />
 

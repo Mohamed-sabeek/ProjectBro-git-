@@ -15,13 +15,14 @@ export default function Home() {
   const [projects, setProjects] = useState([]);
   const [user, setUser] = useState(null);
   const [starredProjects, setStarredProjects] = useState(new Set());
-  const [stats, setStats] = useState({ projects: 0, downloads: 0, users: 0 });
+  const [stats, setStats] = useState({ projects: 0, downloads: 0, users: 0, githubClicks: 0 });
 
   // Filters & Sort State
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedLanguage, setSelectedLanguage] = useState("All");
-  const [sortBy, setSortBy] = useState("Newest");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("Newest"); // Optional: Consider changing this default if downloadsCount is the core metric
 
   const [lastVisible, setLastVisible] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -49,8 +50,6 @@ export default function Home() {
 
   const fetchStats = async () => {
     try {
-      // 1. Fetch Global Stats for Projects, Downloads, and Users (Pre-calculated)
-      // This is the primary source for guests to avoid 403/Permission errors.
       const statsRef = doc(db, "stats", "global");
       const statsSnap = await getDoc(statsRef);
 
@@ -62,24 +61,6 @@ export default function Home() {
           users: data.totalUsers || 0
         });
       }
-
-      // 2. Live User Count Override (Admins Only) - Removed to avoid 403 Errors
-      /*
-      if (auth.currentUser) {
-        try {
-          const usersQuery = query(
-            collection(db, "users"),
-            where("role", "==", "user")
-          );
-          const userCountSnap = await getCountFromServer(usersQuery);
-          const liveUserCount = userCountSnap.data().count;
-
-          setStats(prev => ({ ...prev, users: liveUserCount }));
-        } catch (error) {
-          // Silent catch: Users with no permissions will just see the document value.
-        }
-      }
-      */
     } catch (error) {
       if (import.meta.env.DEV) {
         console.error("Error fetching global stats:", error);
@@ -92,10 +73,17 @@ export default function Home() {
     setLoading(true);
 
     try {
-      let q = query(collection(db, "projects"), orderBy("createdAt", "desc"), limit(12));
+      let q = query(
+        collection(db, "projects"),
+        limit(12)
+      );
 
       if (isLoadMore && lastVisible) {
-        q = query(collection(db, "projects"), orderBy("createdAt", "desc"), startAfter(lastVisible), limit(12));
+        q = query(
+          collection(db, "projects"),
+          startAfter(lastVisible),
+          limit(12)
+        );
       }
 
       const snapshot = await getDocs(q);
@@ -186,9 +174,12 @@ export default function Home() {
         (project.description && project.description.toLowerCase().includes(searchTerm.toLowerCase()));
       const matchesCategory = selectedCategory === "All" || project.category === selectedCategory;
       const matchesLanguage = selectedLanguage === "All" ||
-        (project.languages && project.languages.includes(selectedLanguage)) ||
-        project.language === selectedLanguage;
-      return matchesSearch && matchesCategory && matchesLanguage;
+        (project.languages && project.languages.includes(selectedLanguage));
+      const matchesSource = sourceFilter === "all" ||
+        (sourceFilter === "user" && project.sourceType === "user") ||
+        (sourceFilter === "projectbro" && project.sourceType !== "user");
+      const matchesStatus = !project.status || project.status === "approved";
+      return matchesStatus && matchesSearch && matchesCategory && matchesLanguage && matchesSource;
     })
     .sort((a, b) => {
       if (searchTerm) {
@@ -208,7 +199,7 @@ export default function Home() {
 
       if (sortBy === "Newest") return b.createdAt?.toMillis() - a.createdAt?.toMillis();
       if (sortBy === "Most Viewed") return (b.views || 0) - (a.views || 0);
-      if (sortBy === "Most Downloaded") return (b.downloadCount || 0) - (a.downloadCount || 0);
+      if (sortBy === "Most Downloaded") return (b.githubClicks || 0) - (a.githubClicks || 0);
       return 0;
     });
 
@@ -243,7 +234,7 @@ export default function Home() {
             </span>
           </h1>
           <p className="text-gray-400 text-lg md:text-xl max-w-2xl mx-auto mb-10 leading-relaxed">
-            Access hundreds of verified projects. Download sample code, copy snippets, and ace your assignments with zero stress.
+            Access hundreds of verified projects. Pull from GitHub, clone repositories, and ace your assignments with zero stress.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -342,6 +333,18 @@ export default function Home() {
             <option value="Mini Project" className="bg-[#131313] text-white">Mini Projects</option>
             <option value="Final Year" className="bg-[#131313] text-white">Final Year</option>
             <option value="Other" className="bg-[#131313] text-white">Other</option>
+          </select>
+
+          <select
+            id="home-source-filter"
+            className="bg-[#131313] text-gray-300 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-purple-500 cursor-pointer hover:border-purple-500/50 transition-colors"
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            aria-label="Filter by source"
+          >
+            <option value="all" className="bg-[#131313] text-white">All Sources</option>
+            <option value="user" className="bg-[#131313] text-white">By Users</option>
+            <option value="projectbro" className="bg-[#131313] text-white">By ProjectBro</option>
           </select>
 
           <select
@@ -450,7 +453,7 @@ export default function Home() {
                   </span>
                   <span className="flex items-center gap-1.5">
                     <Download className="w-3.5 h-3.5" />
-                    {project.downloadCount || 0}
+                    {project.githubClicks || 0}
                   </span>
                 </div>
                 <span>{project.createdAt?.toDate().toLocaleDateString()}</span>

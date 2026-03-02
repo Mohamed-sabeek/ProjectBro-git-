@@ -113,11 +113,14 @@ export default function SubmissionsHistory() {
     // Derived Data
     const counts = {
         pending: submissions.filter(s => s.status === "pending").length,
-        approved: submissions.filter(s => s.status === "approved").length,
+        approved: submissions.filter(s => s.status === "approved" && !s.isPublished).length,
+        published: submissions.filter(s => s.status === "published" || (s.status === "approved" && s.isPublished)).length,
         rejected: submissions.filter(s => s.status === "rejected").length
     };
 
-    const filteredSubmissions = submissions.filter(s => s.status === activeTab);
+    const filteredSubmissions = activeTab === "published" 
+        ? submissions.filter(s => s.status === "published" || (s.status === "approved" && s.isPublished))
+        : submissions.filter(s => s.status === activeTab);
 
     return (
         <div className="min-h-screen bg-[#0a0a0a] text-white p-6 md:p-10">
@@ -141,6 +144,7 @@ export default function SubmissionsHistory() {
                         {[
                             { id: 'pending', label: 'Pending', icon: Clock, color: 'text-gray-400', count: counts.pending },
                             { id: 'approved', label: 'Approved', icon: CheckCircle2, color: 'text-green-500', count: counts.approved },
+                            { id: 'published', label: 'Published', icon: Globe, color: 'text-purple-500', count: counts.published },
                             { id: 'rejected', label: 'Rejected', icon: XCircle, color: 'text-red-500', count: counts.rejected }
                         ].map((tab) => {
                             const Icon = tab.icon;
@@ -263,7 +267,12 @@ export default function SubmissionsHistory() {
                                 </div>
 
                                 {/* Status Labels */}
-                                {sub.status === 'approved' ? (
+                                {sub.status === 'published' || (sub.status === 'approved' && sub.isPublished) ? (
+                                    <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-purple-400">
+                                        <Globe className="w-4 h-4" />
+                                        <span className="text-xs font-bold">Published</span>
+                                    </div>
+                                ) : sub.status === 'approved' ? (
                                     <div className="bg-green-500/10 border border-green-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-green-400">
                                         <CheckCircle2 className="w-4 h-4" />
                                         <span className="text-xs font-bold">Approved</span>
@@ -274,7 +283,7 @@ export default function SubmissionsHistory() {
                                         <span className="text-xs font-bold">Rejected</span>
                                     </div>
                                 ) : (
-                                    <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-purple-400">
+                                    <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-yellow-400">
                                         <Clock className="w-4 h-4" />
                                         <span className="text-xs font-bold">Review Required</span>
                                     </div>

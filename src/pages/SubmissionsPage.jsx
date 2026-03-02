@@ -9,6 +9,7 @@ export default function SubmissionsPage() {
     const { user, loading: authLoading } = useAuth();
     const [submissions, setSubmissions] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [activeTab, setActiveTab] = useState("pending");
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -40,7 +41,7 @@ export default function SubmissionsPage() {
     }, [user, authLoading, navigate]);
 
     const getStatusColor = (status, isPublished) => {
-        if (status === "approved" && isPublished) return "bg-purple-500/20 text-purple-400 border-purple-500/30 shadow-[0_0_10px_rgba(168,85,247,0.1)]";
+        if (status === "published" || (status === "approved" && isPublished)) return "bg-purple-500/20 text-purple-400 border-purple-500/30 shadow-[0_0_10px_rgba(168,85,247,0.1)]";
         switch (status) {
             case "approved": return "bg-green-500/10 text-green-400 border-green-500/20";
             case "rejected": return "bg-red-500/10 text-red-400 border-red-500/20";
@@ -49,7 +50,7 @@ export default function SubmissionsPage() {
     };
 
     const getStatusIcon = (status, isPublished) => {
-        if (status === "approved" && isPublished) return <Globe className="w-3 h-3" />;
+        if (status === "published" || (status === "approved" && isPublished)) return <Globe className="w-3 h-3" />;
         switch (status) {
             case "approved": return <CheckCircle className="w-3 h-3" />;
             case "rejected": return <XCircle className="w-3 h-3" />;
@@ -58,13 +59,26 @@ export default function SubmissionsPage() {
     };
 
     const getStatusLabel = (status, isPublished) => {
-        if (status === "approved" && isPublished) return "Published";
+        if (status === "published" || (status === "approved" && isPublished)) return "Published";
         switch (status) {
             case "approved": return "Approved";
             case "rejected": return "Rejected";
             default: return "Under Review";
         }
     };
+
+    const counts = {
+        pending: submissions.filter(s => s.status === "pending").length,
+        approved: submissions.filter(s => s.status === "approved" && !s.isPublished).length,
+        published: submissions.filter(s => s.status === "published" || (s.status === "approved" && s.isPublished)).length,
+        rejected: submissions.filter(s => s.status === "rejected").length
+    };
+
+    const filteredSubmissions = activeTab === "published"
+        ? submissions.filter(s => s.status === "published" || (s.status === "approved" && s.isPublished))
+        : activeTab === "all"
+            ? submissions
+            : submissions.filter(s => s.status === activeTab);
 
     if (authLoading || loading) {
         return (
@@ -90,20 +104,47 @@ export default function SubmissionsPage() {
                     </Link>
                 </div>
 
+                <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 mb-8 overflow-x-auto">
+                    {[
+                        { id: 'all', label: 'All', count: submissions.length },
+                        { id: 'pending', label: 'Pending', count: counts.pending },
+                        { id: 'approved', label: 'Approved', count: counts.approved },
+                        { id: 'published', label: 'Published', count: counts.published },
+                        { id: 'rejected', label: 'Rejected', count: counts.rejected }
+                    ].map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                                activeTab === tab.id
+                                    ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg"
+                                    : "text-gray-500 hover:text-gray-300 hover:bg-white/5"
+                            }`}
+                        >
+                            {tab.label}
+                            <span className={`px-1.5 py-0.5 rounded-md text-[10px] ${
+                                activeTab === tab.id ? "bg-white/20" : "bg-black/20"
+                            }`}>
+                                {tab.count}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {submissions.length === 0 ? (
+                    {filteredSubmissions.length === 0 ? (
                         <div className="md:col-span-2 lg:col-span-3 bg-[#131313] border border-white/5 rounded-[2.5rem] p-20 text-center border-dashed">
                             <div className="bg-purple-500/10 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
                                 <AlertCircle className="w-10 h-10 text-gray-600" />
                             </div>
-                            <h3 className="text-white font-bold text-2xl mb-2">No Submissions Found</h3>
-                            <p className="text-gray-500 max-w-sm mx-auto mb-8 leading-relaxed">You haven't submitted any projects yet.</p>
+                            <h3 className="text-white font-bold text-2xl mb-2">{activeTab === "pending" && submissions.length > 0 ? "No Pending Submissions" : "No Submissions Found"}</h3>
+                            <p className="text-gray-500 max-w-sm mx-auto mb-8 leading-relaxed">{activeTab === "pending" && submissions.length > 0 ? "All your submissions have been reviewed. Submit more projects to share with the community!" : "You haven't submitted any projects yet."}</p>
                             <button onClick={() => navigate("/upload")} className="px-8 py-3 bg-white/5 border border-white/10 rounded-xl text-purple-400 hover:bg-white/10 font-bold flex items-center gap-2 mx-auto transition-all">
-                                Submit Your First Project <ChevronRight className="w-4 h-4" />
+                                {submissions.length === 0 ? "Submit Your First Project" : "Submit New Project"} <ChevronRight className="w-4 h-4" />
                             </button>
                         </div>
                     ) : (
-                        submissions.map((item) => (
+                        filteredSubmissions.map((item) => (
                             <div
                                 key={item.id}
                                 onClick={() => navigate(`/dashboard/submissions/${item.id}`)}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { collection, query, getDocs, doc, deleteDoc, updateDoc, addDoc, setDoc, serverTimestamp, orderBy, getDoc, limit, startAfter, getCountFromServer, where, onSnapshot } from "firebase/firestore";
+import { collection, query, getDocs, doc, deleteDoc, updateDoc, addDoc, setDoc, serverTimestamp, orderBy, getDoc, limit, startAfter, getCountFromServer, where, onSnapshot, writeBatch } from "firebase/firestore";
 import { db, auth, storage, functions } from "../firebase";
 import { signOut } from "firebase/auth";
 import { useAuth } from "../context/AuthContext";
@@ -12,21 +12,20 @@ import toast from "react-hot-toast";
 import SkeletonStats from "../components/SkeletonStats";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LineChart, Line, CartesianGrid } from 'recharts';
 import { Package, Eye, Download, Trophy, Star, Clock, Plus, PlusCircle, Search, X, Trash2, Edit2, FileText, Upload, User, ExternalLink, CheckCircle, XCircle, ChevronRight, AlertCircle, Globe } from 'lucide-react';
-import VerifyEmailScreen from "../components/auth/VerifyEmailScreen";
 import { debugLog, errorLog } from "../utils/logger";
 
 export default function Dashboard() {
-    const { user, role, loading: authLoading, verificationRequired } = useAuth();
+    const { user, role, loading: authLoading } = useAuth();
     const [dataLoading, setDataLoading] = useState(true);
     const navigate = useNavigate();
 
     // Admin State
     const [adminProjects, setAdminProjects] = useState([]);
-    const [stats, setStats] = useState({ totalProjects: 0, totalViews: 0, totalDownloads: 0, totalUsers: 0 });
+    const [stats, setStats] = useState({ totalProjects: 0, totalViews: 0, totalDownloads: 0, totalGithubClicks: 0, totalUsers: 0 });
     const [adminLoading, setAdminLoading] = useState(false);
 
     // User State
-    const [userData, setUserData] = useState({ recentlyViewed: [], starred: [], downloads: [] });
+    const [userData, setUserData] = useState({ recentlyViewed: [], starred: [] });
     const [userSubmissions, setUserSubmissions] = useState([]);
     const [submissionsLoading, setSubmissionsLoading] = useState(true);
 
@@ -40,17 +39,14 @@ export default function Dashboard() {
         title: "",
         description: "",
         category: "Web",
-        language: "JavaScript",
         languages: ["JavaScript"],
-        file: null,
-        console: "",
-        screenshots: [],
-        existingScreenshots: [],
-        sourceType: "projectbro",
-        authorName: "ProjectBro",
         githubUrl: "",
         liveDemoUrl: "",
-        removeExistingFile: false
+        authorName: "ProjectBro",
+        sourceType: "projectbro",
+        screenshots: [],
+        existingScreenshots: [],
+        existingScreenshotPaths: []
     });
 
     const [uploading, setUploading] = useState(false);
@@ -78,7 +74,7 @@ export default function Dashboard() {
 
     // 2. Data Fetching Effect
     useEffect(() => {
-        if (!user || !role || verificationRequired) return;
+        if (!user || !role) return;
 
         const fetchData = async () => {
             setDataLoading(true);
@@ -101,13 +97,14 @@ export default function Dashboard() {
         fetchData();
     }, [user, role]);
 
-    // 3. Submissions Fetching Effect (Limited to 3 for Dashboard)
+    // 3. Submissions Fetching Effect (Limited to 3 pending submissions for Dashboard)
     useEffect(() => {
-        if (!user || role === "admin" || verificationRequired) return;
+        if (!user || role === "admin") return;
 
         const q = query(
             collection(db, "projectSubmissions"),
             where("submittedBy", "==", user.uid),
+            where("status", "==", "pending"),
             orderBy("createdAt", "desc"),
             limit(3)
         );
@@ -133,7 +130,7 @@ export default function Dashboard() {
             setSubmissionStats({
                 total: allSubmissions.length,
                 approved: allSubmissions.filter(s => s.status === 'approved').length,
-                published: allSubmissions.filter(s => s.isPublished === true).length,
+                published: allSubmissions.filter(s => s.status === 'published' || (s.status === 'approved' && s.isPublished === true)).length,
                 pending: allSubmissions.filter(s => s.status === 'pending').length,
                 rejected: allSubmissions.filter(s => s.status === 'rejected').length
             });
@@ -141,7 +138,7 @@ export default function Dashboard() {
         fetchTotalCount();
 
         return () => unsubscribe();
-    }, [user, role, verificationRequired]);
+    }, [user, role]);
 
     const [submissionStats, setSubmissionStats] = useState({
         total: 0,
@@ -153,6 +150,7 @@ export default function Dashboard() {
 
     // --- Admin Data Fetching ---
     const [downloadStats, setDownloadStats] = useState([]);
+    const [githubClicksStats, setGithubClicksStats] = useState([]);
     const [lastVisible, setLastVisible] = useState(null);
     const [hasMore, setHasMore] = useState(true);
     const [isMoreLoading, setIsMoreLoading] = useState(false);
@@ -199,8 +197,8 @@ export default function Dashboard() {
             if (!isLoadMore) {
                 debugLog(`Fetching counts for projects...`);
                 const countSnap = await getCountFromServer(collection(db, "projects"));
-                const totalProjects = countSnap.data().count;
-                debugLog(`totalProjects count: ${totalProjects}`);
+                const totalProjectsFromCount = countSnap.data().count;
+                debugLog(`totalProjects count: ${totalProjectsFromCount}`);
 
                 debugLog(`Constructing users query (role == 'user')...`);
                 const usersQuery = query(
@@ -220,40 +218,75 @@ export default function Dashboard() {
                     last7Days.push(d.toISOString().split('T')[0]); // YYYY-MM-DD
                 }
 
-                debugLog(`Fetching daily download stats for:`, last7Days);
                 const statsPromises = last7Days.map(date => {
-                    const path = `stats/downloads/daily/${date}`;
-                    debugLog(`getDoc path: "${path}"`);
-                    return getDoc(doc(db, "stats", "downloads", "daily", date));
+                    return getDoc(doc(db, "stats", "views", "daily", date));
                 });
-                const statsSnapshots = await Promise.all(statsPromises);
 
-                const trendData = statsSnapshots.map((snap, index) => ({
+                const githubStatsPromises = last7Days.map(date => {
+                    return getDoc(doc(db, "stats", "githubClicks", "daily", date));
+                });
+
+                const statsSnapshots = await Promise.all(statsPromises);
+                const githubStatsSnapshots = await Promise.all(githubStatsPromises);
+
+                const viewsTrendData = statsSnapshots.map((snap, index) => ({
                     date: last7Days[index],
-                    count: snap.exists() ? snap.data().totalDownloads || snap.data().count || 0 : 0
+                    count: snap.exists() ? snap.data().count || 0 : 0
                 }));
 
-                setDownloadStats(trendData);
+                const githubTrendData = githubStatsSnapshots.map((snap, index) => ({
+                    date: last7Days[index],
+                    count: snap.exists() ? snap.data().count || 0 : 0
+                }));
+
+                setDownloadStats(viewsTrendData);
+                setGithubClicksStats(githubTrendData);
 
                 // --- LIFETIME TOTALS FROM GLOBAL STATS DOC ---
                 const globalSnap = await getDoc(doc(db, "stats", "global"));
                 const globalData = globalSnap.data() || {};
-                const totalDownloads = globalData.totalDownloads || 0;
+                const totalProjects = globalData.totalProjects || totalProjectsFromCount;
                 const totalViews = globalData.totalViews || 0;
-                debugLog(`Global Stats Read - Total Views: ${totalViews}, Total Downloads: ${totalDownloads}`);
+                const totalGithubClicks = globalData.totalGithubClicks || 0;
+                debugLog(`Global Stats Read - Total Projects: ${totalProjects}, Total Views: ${totalViews}, Total GitHub Clicks: ${totalGithubClicks}`);
 
-                // Fetch Most Viewed Project separately
+                // Sync global stats if totalProjects is missing or outdated
+                if (!globalData.totalProjects || globalData.totalProjects !== totalProjectsFromCount) {
+                    await updateDoc(doc(db, "stats", "global"), { totalProjects: totalProjectsFromCount });
+                    debugLog(`Synced totalProjects to ${totalProjectsFromCount}`);
+                }
+
+                // Fetch Most Viewed Project
                 debugLog(`Fetching most viewed project...`);
                 const mostViewedSnap = await getDocs(query(collection(db, "projects"), orderBy("views", "desc"), limit(1)));
-                const mostViewedProject = mostViewedSnap.empty ? null : { id: mostViewedSnap.docs[0].id, ...mostViewedSnap.docs[0].data() };
+                let mostViewedProject = null;
+                if (!mostViewedSnap.empty) {
+                    const data = mostViewedSnap.docs[0].data();
+                    if ((data.views || 0) > 0) {
+                        mostViewedProject = { id: mostViewedSnap.docs[0].id, ...data };
+                    }
+                }
+
+                // Fetch Most Downloaded Project (Now using GitHub Clicks)
+                debugLog(`Fetching most clicked project...`);
+                const mostDownloadedSnap = await getDocs(query(collection(db, "projects"), orderBy("githubClicks", "desc"), limit(1)));
+                let mostDownloadedProject = null;
+                if (!mostDownloadedSnap.empty) {
+                    const data = mostDownloadedSnap.docs[0].data();
+                    if ((data.githubClicks || 0) > 0) {
+                        mostDownloadedProject = { id: mostDownloadedSnap.docs[0].id, ...data };
+                    }
+                }
 
 
                 setStats({
-                    totalProjects,
+                    totalProjects: totalProjects,
                     totalViews: totalViews,
-                    totalDownloads: totalDownloads,
+                    totalDownloads: totalGithubClicks,
+                    totalGithubClicks: totalGithubClicks,
                     totalUsers: totalUsers,
-                    mostViewed: mostViewedProject
+                    mostViewed: mostViewedProject,
+                    mostDownloaded: mostDownloadedProject
                 });
             }
 
@@ -275,7 +308,6 @@ export default function Dashboard() {
 
             let recentlyViewed = [];
             let starred = [];
-            let downloads = [];
 
             if (userSnap.exists()) {
                 const userData = userSnap.data();
@@ -292,11 +324,7 @@ export default function Dashboard() {
                 }
             }
 
-            // 2. Fetch Downloads
-            const downloadsSnap = await getDocs(query(collection(db, "users", uid, "downloads"), orderBy("lastDownloadedAt", "desc"), limit(5)));
-            downloads = downloadsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-            // 3. Fetch Starred (Favorites) preview for dashboard
+            // 2. Fetch Starred (Favorites) preview for dashboard
             const starredSnap = await getDocs(query(collection(db, "users", uid, "starred"), orderBy("starredAt", "desc"), limit(3)));
             const starredIds = starredSnap.docs.map(d => d.data().projectId);
 
@@ -309,7 +337,7 @@ export default function Dashboard() {
                 starred = starredIds.map(id => starredMap[id]).filter(Boolean);
             }
 
-            setUserData({ recentlyViewed, downloads, starred });
+            setUserData({ recentlyViewed, starred });
 
         } catch (error) {
             if (error.code !== 'permission-denied') {
@@ -337,12 +365,17 @@ export default function Dashboard() {
     const openCreateModal = () => {
         setModalMode("create");
         setModalForm({
-            title: "", description: "", category: "Web", language: "JavaScript", languages: ["JavaScript"], file: null, screenshots: [], existingScreenshots: [], existingScreenshotPaths: [],
-            sourceType: "projectbro",
-            authorName: "ProjectBro",
+            title: "",
+            description: "",
+            category: "Web",
+            languages: ["JavaScript"],
             githubUrl: "",
             liveDemoUrl: "",
-            removeExistingFile: false
+            authorName: "ProjectBro",
+            sourceType: "projectbro",
+            screenshots: [],
+            existingScreenshots: [],
+            existingScreenshotPaths: []
         });
         setIsModalOpen(true);
     };
@@ -351,21 +384,17 @@ export default function Dashboard() {
         setModalMode("edit");
         setEditingProject(project);
         setModalForm({
-            title: project.title,
-            description: project.description,
+            title: project.title || "",
+            description: project.description || "",
             category: project.category || "Web",
-            language: project.language || "JavaScript",
-            languages: project.languages || [project.language || "JavaScript"],
-            file: null,
-
-            screenshots: [],
-            existingScreenshots: project.screenshots || [],
-            existingScreenshotPaths: project.screenshotPaths || [],
-            sourceType: project.sourceType || "projectbro",
+            languages: project.languages || ["JavaScript"],
             authorName: project.authorName || "ProjectBro",
+            sourceType: project.sourceType || "projectbro",
             githubUrl: project.githubUrl || "",
             liveDemoUrl: project.liveDemoUrl || "",
-            removeExistingFile: false
+            screenshots: [],
+            existingScreenshots: project.screenshots || [],
+            existingScreenshotPaths: project.screenshotPaths || []
         });
         setIsModalOpen(true);
     };
@@ -384,12 +413,6 @@ export default function Dashboard() {
         setUploading(true);
 
         try {
-            // 0. Initial Size Validation
-            if (modalForm.file && modalForm.file.size > 20 * 1024 * 1024) {
-                toast.error("ZIP file must be less than 20MB.", { id: toastId });
-                setUploading(false);
-                return;
-            }
             if (modalForm.screenshots && modalForm.screenshots.some(s => s.size > 2 * 1024 * 1024)) {
                 toast.error("Each screenshot must be less than 2MB.", { id: toastId });
                 setUploading(false);
@@ -439,72 +462,48 @@ export default function Dashboard() {
                 }
             }
 
-            // 2. Upload Project File (ZIP)
-            if (modalForm.file) {
-                // Cleanup OLD ZIP if it exists (EDIT MODE)
-                if (modalMode === "edit" && editingProject.filePath) {
-                    try {
-                        const oldFileRef = ref(storage, editingProject.filePath);
-                        await deleteObject(oldFileRef);
-                        debugLog("Successfully cleaned up OLD ZIP file:", editingProject.filePath);
-                    } catch (cleanupErr) {
-                        // 404 is okay, but log other storage errors
-                        if (cleanupErr.code !== 'storage/object-not-found') {
-                            errorLog("Non-fatal error cleaning up old ZIP:", cleanupErr);
-                        }
-                    }
-                }
-
-                try {
-                    // Standardize path for manual creation too: project-files/{id}/{name}
-                    const fileId = modalMode === "create" ? `manual_${Date.now()}` : editingProject.id;
-                    const fullPath = `project-files/${fileId}/${modalForm.file.name}`;
-                    const fileRef = ref(storage, fullPath);
-                    const snapshot = await uploadBytes(fileRef, modalForm.file);
-                    fileURL = await getDownloadURL(snapshot.ref);
-                    filePath = snapshot.ref.fullPath;
-                    fileName = modalForm.file.name;
-                } catch (storageErr) {
-                    errorLog("ZIP Upload Failed:", storageErr);
-                    throw storageErr;
-                }
-            } else if (modalMode === "edit" && modalForm.removeExistingFile && editingProject.filePath) {
-                // 2b. Cleanup OLD ZIP if marked for removal and NO new file uploaded
-                try {
-                    const oldFileRef = ref(storage, editingProject.filePath);
-                    await deleteObject(oldFileRef);
-                    debugLog("Successfully removed existing ZIP file:", editingProject.filePath);
-                } catch (cleanupErr) {
-                    if (cleanupErr.code !== 'storage/object-not-found') {
-                        errorLog("Non-fatal error removing existing ZIP:", cleanupErr);
-                    }
-                }
-                fileURL = "";
-                filePath = null;
-                fileName = null;
-            }
 
             // 3. Upload New Screenshots
             if (modalForm.screenshots && modalForm.screenshots.length > 0) {
+                // Force token refresh before upload
+                try {
+                    const currentUser = auth.currentUser;
+                    if (!currentUser) {
+                        throw new Error('User not authenticated');
+                    }
+                    await currentUser.getIdToken(true);
+                    console.log('Auth token refreshed successfully');
+                } catch (authError) {
+                    console.error('Auth token refresh failed:', authError);
+                    toast.error('Authentication error. Please logout and login again.', { id: toastId });
+                    setUploading(false);
+                    return;
+                }
+                
                 const options = { maxSizeMB: 0.3, maxWidthOrHeight: 1280, useWebWorker: true, fileType: 'image/webp' };
                 const newUploads = await Promise.all(modalForm.screenshots.map(async (file, index) => {
                     try {
                         const compressedFile = await imageCompression(file, options);
-                        const fileId = modalMode === "create" ? `manual_${Date.now()}` : editingProject.id;
-                        // Standardize folder naming: project-screenshots/{id}/screenshot-{i}.webp
-                        const ssPath = `project-screenshots/${fileId}/screenshot-${Date.now()}_${index}.webp`;
+                        const originalName = file.name.split('.')[0];
+                        const ssPath = `project-screenshots/${Date.now()}-${originalName}.webp`;
                         const ssRef = ref(storage, ssPath);
                         const metadata = { customMetadata: { processed: "true" } };
                         const snapshot = await uploadBytes(ssRef, compressedFile, metadata);
                         const url = await getDownloadURL(snapshot.ref);
                         return { url, path: snapshot.ref.fullPath };
                     } catch (err) {
+                        console.error(`Screenshot ${index + 1} upload failed:`, err.code, err.message);
                         errorLog("Screenshot Upload Error:", err);
                         return null;
                     }
                 }));
 
                 const successfulUploads = newUploads.filter(u => u !== null);
+                if (successfulUploads.length === 0) {
+                    toast.error('All screenshot uploads failed. Please try again.', { id: toastId });
+                    setUploading(false);
+                    return;
+                }
                 screenshotURLs = [...screenshotURLs, ...successfulUploads.map(u => u.url)];
                 screenshotPaths = [...screenshotPaths, ...successfulUploads.map(u => u.path)];
             }
@@ -514,26 +513,20 @@ export default function Dashboard() {
                 description: modalForm.description,
                 category: modalForm.category,
                 languages: modalForm.languages,
-                language: modalForm.languages[0] || "JavaScript",
-
-                fileURL,
-                fileName,
-                filePath,
-                zipUrl: fileURL, // Standardized field
-                zipPath: filePath, // Standardized field
                 screenshots: screenshotURLs,
                 screenshotPaths,
                 sourceType: modalForm.sourceType,
                 authorName: modalForm.sourceType === "projectbro" ? "ProjectBro" : modalForm.authorName,
                 githubUrl: modalForm.githubUrl || "",
                 liveDemoUrl: modalForm.liveDemoUrl || "",
+                status: "approved",
                 updatedAt: serverTimestamp(),
             };
 
             if (modalMode === "create") {
                 projectData.createdAt = serverTimestamp();
                 projectData.views = 0;
-                projectData.downloadCount = 0;
+                projectData.githubClicks = 0;
                 await addDoc(collection(db, "projects"), projectData);
                 toast.success("Project created successfully!", { id: toastId });
             } else {
@@ -543,10 +536,7 @@ export default function Dashboard() {
                     await Promise.all(pathsToCleanup.map(async (path) => {
                         if (!path) return;
                         try {
-                            const cleanPath = path.startsWith('/') ? path.substring(1) : path;
-                            const fileRef = ref(storage, cleanPath);
-                            await deleteObject(fileRef);
-                            debugLog("Successfully deleted storage file:", cleanPath);
+                            const fileRef = ref(storage, path);
                         } catch (err) {
                             if (err.code === 'storage/object-not-found') {
                                 debugLog("File already deleted or missing in storage:", path);
@@ -596,10 +586,6 @@ export default function Dashboard() {
         if (!window.confirm("Remove from history?")) return;
         try {
             await deleteDoc(doc(db, "users", user.uid, "downloads", downloadId));
-            setUserData(prev => ({
-                ...prev,
-                downloads: prev.downloads.filter(d => d.id !== downloadId)
-            }));
             toast.success("Removed from history");
         } catch (error) {
             if (import.meta.env.DEV) {
@@ -624,7 +610,7 @@ export default function Dashboard() {
     // --- Render Loading ---
     // If auth is loading, we ALWAYS show skeleton.
     // If data is loading, we show skeleton UNLESS verification is required (in which case we show verification screen)
-    if (authLoading || (dataLoading && !verificationRequired)) {
+    if (authLoading || dataLoading) {
         return (
             <div className="min-h-screen bg-[#0a0a0a] text-white p-8 max-w-7xl mx-auto">
                 <SkeletonStats />
@@ -638,16 +624,13 @@ export default function Dashboard() {
 
     // --- Admin View ---
     if (role === "admin") {
-        if (verificationRequired) {
-            return <VerifyEmailScreen />;
-        }
-
         return (
             <AdminDashboard
                 stats={stats}
                 adminProjects={adminProjects}
                 chartData={chartData}
                 downloadStats={downloadStats}
+                githubClicksStats={githubClicksStats}
                 searchTerm={searchTerm}
                 setSearchTerm={setSearchTerm}
                 openCreateModal={openCreateModal}
@@ -672,7 +655,7 @@ export default function Dashboard() {
 
     // --- User View ---
     const getStatusColor = (status, isPublished) => {
-        if (status === "approved" && isPublished) return "bg-purple-500/20 text-purple-400 border-purple-500/30 shadow-[0_0_10px_rgba(168,85,247,0.1)]";
+        if (status === "published" || (status === "approved" && isPublished)) return "bg-purple-500/20 text-purple-400 border-purple-500/30 shadow-[0_0_10px_rgba(168,85,247,0.1)]";
         switch (status) {
             case "approved": return "bg-green-500/10 text-green-400 border-green-500/20";
             case "rejected": return "bg-red-500/10 text-red-400 border-red-500/20";
@@ -681,7 +664,7 @@ export default function Dashboard() {
     };
 
     const getStatusIcon = (status, isPublished) => {
-        if (status === "approved" && isPublished) return <Globe className="w-4 h-4" />;
+        if (status === "published" || (status === "approved" && isPublished)) return <Globe className="w-4 h-4" />;
         switch (status) {
             case "approved": return <CheckCircle className="w-4 h-4" />;
             case "rejected": return <XCircle className="w-4 h-4" />;
@@ -690,7 +673,7 @@ export default function Dashboard() {
     };
 
     const getStatusLabel = (status, isPublished) => {
-        if (status === "approved" && isPublished) return "Published";
+        if (status === "published" || (status === "approved" && isPublished)) return "Published";
         switch (status) {
             case "approved": return "Approved";
             case "rejected": return "Rejected";
@@ -706,7 +689,7 @@ export default function Dashboard() {
                     <h1 className="text-4xl font-bold text-white mb-2 text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-500">Welcome back, {user?.displayName || "User"}</h1>
                     <p className="text-gray-400">Manage your projects and track submission status.</p>
                 </div>
-                <Link to="/upload" className="flex items-center gap-3 bg-gradient-to-r from-purple-600 via-purple-500 to-blue-600 hover:from-purple-500 hover:via-purple-400 hover:to-blue-500 text-white px-8 py-4.5 rounded-[1.25rem] font-extrabold transition-all shadow-2xl shadow-purple-900/40 hover:shadow-purple-500/50 hover:-translate-y-1.5 active:scale-[0.98] w-fit ring-1 ring-white/10 group">
+                <Link to="/upload" className="flex items-center gap-3 bg-gradient-to-r from-purple-600 via-purple-500 to-blue-600 hover:from-purple-500 hover:via-purple-400 hover:to-blue-500 text-white px-8 py-4.5 rounded-[1.25rem] font-bold transition-all shadow-2xl shadow-purple-900/40 hover:shadow-purple-500/50 hover:-translate-y-1.5 active:scale-[0.98] w-fit ring-1 ring-white/10 group">
                     <div className="bg-white/10 p-1.5 rounded-lg group-hover:bg-white/20 transition-colors">
                         <Plus className="w-5 h-5" />
                     </div>
@@ -761,10 +744,10 @@ export default function Dashboard() {
                                 <div className="bg-purple-500/10 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
                                     <AlertCircle className="w-10 h-10 text-gray-600" />
                                 </div>
-                                <h3 className="text-white font-bold text-2xl mb-2">No Submissions Found</h3>
-                                <p className="text-gray-500 max-w-sm mx-auto mb-8 leading-relaxed text-sm">You haven't submitted any projects yet. Share your work with the community today!</p>
+                                <h3 className="text-white font-bold text-2xl mb-2">No Pending Submissions</h3>
+                                <p className="text-gray-500 max-w-sm mx-auto mb-8 leading-relaxed text-sm">{submissionStats.total === 0 ? "You haven't submitted any projects yet. Share your work with the community today!" : "All your submissions have been reviewed. Submit more projects to share with the community!"}</p>
                                 <button onClick={() => navigate("/upload")} className="px-8 py-3 bg-white/5 border border-white/10 rounded-xl text-purple-400 hover:bg-white/10 font-bold flex items-center gap-2 mx-auto transition-all">
-                                    Submit Your First Project <ChevronRight className="w-4 h-4" />
+                                    {submissionStats.total === 0 ? "Submit Your First Project" : "Submit New Project"} <ChevronRight className="w-4 h-4" />
                                 </button>
                             </div>
                         ) : (
@@ -848,7 +831,7 @@ export default function Dashboard() {
                     ) : (
                         <div className="bg-[#131313] border border-white/5 rounded-2xl p-10 text-center">
                             <p className="text-gray-500">You have no starred projects yet.</p>
-                            <button onClick={() => navigate("/")} className="mt-4 text-purple-400 hover:text-purple-300 font-medium font-bold">Browse Projects &rarr;</button>
+                            <button onClick={() => navigate("/")} className="mt-4 text-purple-400 hover:text-purple-300 font-bold">Browse Projects &rarr;</button>
                         </div>
                     )}
                 </section>
@@ -866,43 +849,6 @@ export default function Dashboard() {
                             ))}
                         </div>
                     ) : <p className="text-gray-500 italic">No recent history.</p>}
-                </section>
-
-                {/* Section 6: Download History (TERTIARY) */}
-                <section>
-                    <div className="flex justify-between items-center mb-6">
-                        <h2 className="text-2xl font-bold text-white flex items-center gap-3"><Download className="w-6 h-6 text-green-500" /> Download History</h2>
-                        {userData.downloads.length >= 5 && (
-                            <Link to="/download-history" className="text-sm font-bold text-purple-400 hover:text-purple-300 flex items-center gap-1 transition-colors">
-                                View All History <ExternalLink className="w-4 h-4" />
-                            </Link>
-                        )}
-                    </div>
-                    <div className="bg-[#131313]/50 rounded-2xl border border-white/5 overflow-hidden backdrop-blur-md">
-                        {userData.downloads.length > 0 ? (
-                            <div className="divide-y divide-white/5">
-                                {userData.downloads.slice(0, 5).map((d, i) => (
-                                    <div key={d.id || i} className="p-4 flex justify-between items-center hover:bg-white/5 transition-colors group">
-                                        <div>
-                                            <h4 className="font-semibold text-gray-300 group-hover:text-white transition-colors">{d.title || "Untitled"}</h4>
-                                            <div className="flex items-center gap-4 mt-1">
-                                                <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
-                                                    {d.lastDownloadedAt?.toDate ? d.lastDownloadedAt.toDate().toLocaleDateString() : (d.downloadedAt?.toDate ? d.downloadedAt.toDate().toLocaleDateString() : "Just now")}
-                                                </p>
-                                                <div className="flex items-center gap-1 text-[10px] text-purple-400 font-bold bg-purple-500/5 px-2 py-0.5 rounded-full border border-purple-500/10">
-                                                    <Download className="w-3 h-3" /> {d.downloadCount || 1}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-4">
-                                            <Link to={`/project/${d.projectId}`} className="text-xs font-bold text-purple-400 hover:text-white transition-colors underline underline-offset-4 decoration-purple-500/30">View</Link>
-                                            <button onClick={() => handleDeleteDownload(d.id)} className="text-gray-600 hover:text-red-500 p-2 opacity-50 hover:opacity-100 transition-all" title="Remove"><Trash2 className="w-4 h-4" /></button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : <p className="text-gray-500 p-8 text-center italic">No downloads yet.</p>}
-                    </div>
                 </section>
             </div>
         </div>

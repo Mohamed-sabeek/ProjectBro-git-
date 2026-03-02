@@ -42,7 +42,7 @@ const faqData = [
     // SUBMISSIONS & MODERATION
     {
         question: "What file types are allowed?",
-        answer: "We only accept standard ZIP archives for source code and standard image formats (PNG, JPG, WebP) for screenshots. Executable files are not allowed.",
+        answer: "We only accept standard GitHub repositories for source code and standard image formats (PNG, JPG, WebP) for screenshots.",
         icon: FileText
     },
     {
@@ -52,7 +52,7 @@ const faqData = [
     },
     {
         question: "Can I update a project after submitting it?",
-        answer: "If your project is approved and you need to release a new version or fix bugs, you can upload a new ZIP file via your dashboard, which will initiate a new brief review cycle.",
+        answer: "If your project is approved and you need to release a new version or fix bugs, you can update your GitHub repository link via your dashboard, which will initiate a new brief review cycle.",
         icon: Sparkles
     },
     {

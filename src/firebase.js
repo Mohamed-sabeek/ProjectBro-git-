@@ -4,14 +4,6 @@ import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { getFunctions } from "firebase/functions";
 import { getAnalytics, isSupported } from "firebase/analytics";
-import { initializeAppCheck, ReCaptchaV3Provider, getToken } from "firebase/app-check";
-
-/* =====================================================
-   🔥 ENABLE APP CHECK DEBUG MODE (DEV ONLY)
-   ===================================================== */
-if (import.meta.env.DEV) {
-  self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN;
-}
 
 /* =====================================================
    🔐 FIREBASE CONFIG (Using Vite Environment Variables)
@@ -29,19 +21,6 @@ const firebaseConfig = {
    🚀 INITIALIZE FIREBASE APP
    ===================================================== */
 const app = initializeApp(firebaseConfig);
-
-/* =====================================================
-   🔐 INITIALIZE APP CHECK
-   ===================================================== */
-const appCheck = initializeAppCheck(app, {
-  provider: new ReCaptchaV3Provider(
-    import.meta.env.VITE_RECAPTCHA_SITE_KEY
-  ),
-  isTokenAutoRefreshEnabled: true,
-});
-
-// Warm up the token to prevent race conditions on initial load
-getToken(appCheck).catch(console.error);
 
 /* =====================================================
    📊 INITIALIZE ANALYTICS (Only if supported)

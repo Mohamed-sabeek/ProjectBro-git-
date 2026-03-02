@@ -49,7 +49,6 @@ export default function UploadPage() {
         techStack: [],
         githubUrl: "",
         liveDemoUrl: "",
-        zipFile: null,
         screenshots: []
     });
 
@@ -60,20 +59,7 @@ export default function UploadPage() {
 
     const handleFileChange = (e) => {
         const { name, files } = e.target;
-        if (name === "zipFile") {
-            const file = files[0];
-            if (file && !file.name.endsWith(".zip")) {
-                toast.error("Only .zip files are allowed.");
-                e.target.value = null;
-                return;
-            }
-            if (file && file.size > 20 * 1024 * 1024) {
-                toast.error("ZIP file must be less than 20MB.");
-                e.target.value = null;
-                return;
-            }
-            setForm(prev => ({ ...prev, zipFile: file }));
-        } else if (name === "screenshots") {
+        if (name === "screenshots") {
             const newFiles = Array.from(files);
             if (form.screenshots.length + newFiles.length > 5) {
                 toast.error("Maximum 5 screenshots allowed.");
@@ -194,21 +180,12 @@ export default function UploadPage() {
             const userProfile = userSnap.exists() ? userSnap.data() : {};
 
             const timestamp = Date.now();
-            let zipUrl = null;
-            let zipStoragePath = null;
 
             // 0. Pre-generate Submission ID
             const submissionsRef = collection(db, "projectSubmissions");
             const newDocRef = doc(submissionsRef);
             const submissionId = newDocRef.id;
 
-            // 1. Upload ZIP (Optional)
-            if (form.zipFile) {
-                zipStoragePath = `project-files/${submissionId}/${form.zipFile.name}`;
-                const zipRef = ref(storage, zipStoragePath);
-                const zipSnap = await uploadBytes(zipRef, form.zipFile);
-                zipUrl = await getDownloadURL(zipSnap.ref);
-            }
 
             // 2. Upload Screenshots
             const screenshotUrls = [];
@@ -241,8 +218,6 @@ export default function UploadPage() {
                 techStack: form.techStack,
                 githubUrl: finalGithubUrl,
                 liveDemoUrl: form.liveDemoUrl.trim() || null,
-                zipUrl: zipUrl,
-                zipPath: zipStoragePath,
                 screenshots: screenshotUrls,
                 screenshotPaths,
                 submittedBy: currentUser.uid,
@@ -295,7 +270,7 @@ export default function UploadPage() {
                             <Plus className="w-8 h-8 text-purple-500" />
                             <h1 className="text-3xl font-bold text-white">Upload Your Project</h1>
                         </div>
-                        <p className="text-gray-400">Share your work with the community. GitHub is the primary source of truth.</p>
+                        <p className="text-gray-400">Share your work with the community. Provide a public GitHub repository.</p>
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-6">
@@ -542,49 +517,6 @@ export default function UploadPage() {
                                 <p className="text-[10px] text-gray-500 italic">At least 1 required. Max 5 images (PNG, JPG, WebP). Max 2MB each.</p>
                             </div>
 
-                            {/* 9. ZIP Upload (Secondary) */}
-                            <div className="pt-4 border-t border-white/5">
-                                <label className="block text-sm font-medium text-gray-400 mb-3 flex items-center gap-2">
-                                    <FileText className="w-4 h-4" /> ZIP Upload (Optional Backup – Max 20MB)
-                                </label>
-                                <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-4 mb-4">
-                                    <div className="flex items-center gap-2 text-yellow-500 text-xs font-bold mb-1">
-                                        <AlertCircle className="w-3.5 h-3.5" /> ⚠ IMPORTANT
-                                    </div>
-                                    <p className="text-[10px] text-gray-400 leading-relaxed">
-                                        Do NOT include <code className="text-purple-400">node_modules</code>. Include only source code and <code className="text-purple-400">package.json</code>. Maximum file size: 20MB.
-                                    </p>
-                                </div>
-                                <div className={`relative group h-24 rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center ${form.zipFile ? 'border-purple-500 bg-purple-500/5' : 'border-white/10 hover:border-white/20 bg-black/40'}`}>
-                                    <input
-                                        type="file"
-                                        accept=".zip"
-                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                                        onChange={handleFileChange}
-                                        name="zipFile"
-                                    />
-                                    {form.zipFile ? (
-                                        <>
-                                            <div className="flex items-center gap-3">
-                                                <FileText className="w-6 h-6 text-purple-500" />
-                                                <div className="text-left">
-                                                    <p className="text-white text-xs font-bold truncate max-w-[150px]">{form.zipFile.name}</p>
-                                                    <p className="text-gray-500 text-[10px]">{(form.zipFile.size / (1024 * 1024)).toFixed(2)} MB</p>
-                                                </div>
-                                                <button type="button" onClick={() => setForm(prev => ({ ...prev, zipFile: null }))} className="relative z-20 text-gray-500 hover:text-white">
-                                                    <X className="w-4 h-4" />
-                                                </button>
-                                            </div>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Upload className="w-6 h-6 text-gray-600 mb-1" />
-                                            <p className="text-gray-500 text-xs font-medium">Upload Project ZIP</p>
-                                            <p className="text-[10px] text-gray-600 italic">Max 20MB</p>
-                                        </>
-                                    )}
-                                </div>
-                            </div>
                         </div>
 
                         {uploading && (
