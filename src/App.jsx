@@ -27,6 +27,7 @@ const AdminProjectDetail = lazy(() => import("./pages/AdminProjectDetail"));
 const UserProjectDetail = lazy(() => import("./pages/UserProjectDetail"));
 const Contact = lazy(() => import("./pages/Contact"));
 const AdminMessages = lazy(() => import("./pages/AdminMessages"));
+const AdminProjectEdit = lazy(() => import("./pages/AdminProjectEdit"));
 
 function App() {
   return (
@@ -99,6 +100,11 @@ function App() {
           <Route path="/admin/projects-history" element={
             <ProtectedRoute adminOnly={true}>
               <ProjectsHistory />
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/projects/edit/:id" element={
+            <ProtectedRoute adminOnly={true}>
+              <AdminProjectEdit />
             </ProtectedRoute>
           } />
           <Route path="/admin/messages" element={
